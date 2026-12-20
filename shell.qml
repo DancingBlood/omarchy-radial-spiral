@@ -11,8 +11,12 @@ ShellRoot {
     property point pointer
     property double started
     property var request: null
+    readonly property var catalog: contextEngine.actions.concat(apps.entries,contextEngine.extras)
     property var activeMenu: null
+    Timer { id: warmup; interval: 450; running: true }
     ThemeManager { id: paletteManager }
+    AppModel { id: apps }
+    ContextEngine { id: contextEngine }
 
     function closeMenu(): void {
         phase = Interaction.CLOSED
@@ -24,6 +28,11 @@ ShellRoot {
         origin = Qt.point(x,y)
         pointer = origin
         output = s
+    }
+    Timer {
+        interval: 5000
+        running: root.phase === Interaction.FAST_PULL
+        onTriggered: root.closeMenu()
     }
     function begin(fast: bool): void {
         closeMenu()
@@ -63,6 +72,7 @@ ShellRoot {
         target: "radial"
         function open(mode: string): void {
             root.begin(mode === "fastpull")
+            contextEngine.inspect(false)
             root.request = lookup.createObject(root)
             root.request.running = true
         }
@@ -88,6 +98,7 @@ ShellRoot {
                 acceptedButtons: Qt.RightButton
                 onPressed: e => {
                     root.begin(true)
+                    contextEngine.inspect(true)
                     root.place(desktop.screen,e.x,e.y)
                 }
                 onPositionChanged: e => root.pointer = Qt.point(e.x,e.y)
@@ -100,13 +111,15 @@ ShellRoot {
         model: Quickshell.screens
         Surface {
             id: overlay
-            visible: root.phase !== Interaction.CLOSED && root.output === modelData
+            mask: Region { item: overlay.opened ? menu : null }
+            readonly property bool opened: root.phase !== Interaction.CLOSED && root.output === modelData
             WlrLayershell.namespace: "radial-overlay"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             readonly property real hx: Math.max(235,Math.min(width-235,root.origin.x))
             readonly property real hy: Math.max(235,Math.min(height-235,root.origin.y))
             Rectangle {
+                visible: overlay.opened
                 x: root.origin.x
                 y: root.origin.y
                 width: Math.hypot(overlay.hx-x,overlay.hy-y)
@@ -117,25 +130,37 @@ ShellRoot {
             }
             SpiralMenu {
                 id: menu
+                visible: overlay.opened || warmup.running
+                opacity: overlay.opened ? 1 : 0.001
                 anchors.fill: parent
                 theme: paletteManager
-                items: Array.from({length: 16}, (_,i) => ({title:"Slot "+i,hint:"Test",icon:"folder",children:i===0?[1,2,3,4].map(n=>({title:"Card "+n,hint:"Choose"})):null}))
-                contextName: "Desktop"
-                primaryTitle: "Open"
+                items: root.catalog
+                contextCount: contextEngine.actions.length
+                contextName: contextEngine.contextName
+                primaryTitle: items[0]?.title || ""
                 hx: overlay.hx
                 hy: overlay.hy
-                phase: root.phase
+                phase: overlay.opened ? root.phase : Interaction.CLOSED
                 pointer: root.pointer
                 origin: root.origin
                 focus: true
                 Keys.onPressed: e => key(e)
-                onActivate: entry => { console.log("chosen",entry.title); root.closeMenu() }
-                onHubAction: i => root.closeMenu()
+                onActivate: entry => {
+                    root.closeMenu()
+                    if (entry.app) apps.launch(entry.app)
+                    else contextEngine.run(entry.id)
+                }
+                onHubAction: i => {
+                    if (i===0) menu.select(menu.items[0])
+                    else if (i===3) menu.select(contextEngine.extras[0])
+                    else { root.closeMenu(); contextEngine.run(["","ask","launcher","","clipboard"][i]) }
+                }
                 onLock: locked => root.phase = locked ? Interaction.BRANCH_LOCKED : Interaction.PINNED
                 onDismiss: root.closeMenu()
             }
-            onVisibleChanged: if (visible) { menu.reset(); root.activeMenu = menu }
+            onOpenedChanged: { menu.reset(); if (opened) root.activeMenu = menu }
             HoverHandler {
+                enabled: overlay.opened
                 onPointChanged: if (hovered) root.pointer = point.position
             }
         }

@@ -9,6 +9,7 @@ Item {
     id: menu
     required property var theme
     required property var items
+    required property int contextCount
     required property int phase
     required property point pointer
     required property point origin
@@ -35,8 +36,8 @@ Item {
     readonly property bool armed: Math.hypot(pointer.x-origin.x,pointer.y-origin.y)>22
     readonly property int aim: distance>82 && armed ? G.sector(dx,dy) : -1
     readonly property int slotIndex: phase === Interaction.FAST_PULL ? aim :
-        keyboard >= 0 ? keyboard : distance>82 && distance<240 ? G.sector(dx,dy) : -1
-    readonly property int index: slotIndex<0 || noMatch ? -1 : G.wrap(Math.round(target)+slotIndex,items.length)
+        keyboard >= 0 ? keyboard : armed && distance>82 && distance<240 ? G.sector(dx,dy) : -1
+    readonly property int index: slotIndex<0 || noMatch ? -1 : G.wrap(Math.round(keyboard>=0 ? target : offset)+slotIndex,items.length)
     readonly property bool noMatch: query.length>0 && keyboard<0
     readonly property var current: items[index] ?? null
     readonly property bool locked: phase === Interaction.BRANCH_LOCKED
@@ -127,7 +128,7 @@ Item {
             else if (menu.phase === Interaction.PINNED) {
                 if (e.button!==Qt.LeftButton) menu.dismiss()
                 else if (hit>=0) menu.hubAction(hit)
-                else if (menu.current) menu.select(menu.current)
+                else if (menu.distance<=240 && menu.current) menu.select(menu.current)
                 else menu.dismiss()
             }
         }
@@ -147,7 +148,7 @@ Item {
             readonly property int number: Math.floor(menu.offset)+index-1
             readonly property real u: number-menu.offset
             readonly property var entry: menu.items[G.wrap(number,menu.items.length)]
-            readonly property bool active: menu.index>=0 && number===Math.round(menu.target)+menu.slotIndex && !menu.locked
+            readonly property bool active: menu.index>=0 && number===Math.round(menu.keyboard>=0 ? menu.target : menu.offset)+menu.slotIndex && !menu.locked
             readonly property real tail: Math.max(0,(u-7)/2)
             readonly property real exitAmount: Math.max(0,-u)
             readonly property real blurSize: tail ? 2+8*tail : 14*exitAmount
@@ -164,6 +165,13 @@ Item {
             layer.enabled: blurSize>0 && visible
             layer.effect: MultiEffect { blurEnabled: true; blurMax: 16; blur: badge.blurSize/16 }
             Rectangle {
+                visible: G.wrap(badge.number,menu.items.length)===menu.contextCount
+                x: 26; y: -9; width: 6; height: 6; radius: 3
+                color: menu.theme.accent
+                layer.enabled: visible
+                layer.effect: MultiEffect { shadowEnabled: true; shadowColor: menu.theme.accent; shadowBlur: .7 }
+            }
+            Rectangle {
                 anchors.fill: parent
                 radius: 29
                 color: menu.theme.glass
@@ -175,6 +183,11 @@ Item {
                     shadowColor: menu.theme.accent
                     shadowBlur: .8
                     shadowOpacity: .8
+                }
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 40; height: 40; radius: 20
+                    color: Qt.alpha(menu.theme.fg, .15)
                 }
                 IconImage {
                     anchors.centerIn: parent
@@ -209,7 +222,7 @@ Item {
         height: 49
         radius: 16
         x: Math.max(16,Math.min(menu.width-width-16,menu.hx-width/2))
-        y: menu.hy>300 ? menu.hy-285 : menu.hy+236
+        y: Math.max(16,Math.min(menu.height-height-16,menu.hy>300 ? menu.hy-285 : menu.hy+236))
         color: menu.theme.glass
         border.color: menu.theme.line
         Column {
@@ -223,6 +236,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
                     text: modelData
+                    textFormat: Text.PlainText
                     color: menu.theme.fg
                     font.bold: index===0
                     font.pixelSize: index===0 ? 14 : 12

@@ -11,11 +11,13 @@ ShellRoot {
     property point pointer
     property double started
     property var request: null
-    ThemeManager { id: theme }
+    property var activeMenu: null
+    ThemeManager { id: paletteManager }
 
     function closeMenu(): void {
         phase = Interaction.CLOSED
         output = null
+        activeMenu = null
         request = null
     }
     function place(s: var, x: real, y: real): void {
@@ -30,6 +32,11 @@ ShellRoot {
     }
     function finish(): void {
         if (phase !== Interaction.FAST_PULL) return
+        if (activeMenu?.armed) {
+            if (activeMenu.aim>=0) activeMenu.select(activeMenu.current)
+            else closeMenu()
+            return
+        }
         if (Date.now() - started < 240) phase = Interaction.PINNED
         else closeMenu()
     }
@@ -106,39 +113,30 @@ ShellRoot {
                 height: 1
                 transformOrigin: Item.Left
                 rotation: Math.atan2(overlay.hy-y,overlay.hx-x)*180/Math.PI
-                color: theme.line
+                color: paletteManager.line
             }
-            Rectangle {
-                x: overlay.hx-82
-                y: overlay.hy-82
-                width: 164
-                height: 164
-                radius: 82
-                color: theme.glass
-                border.color: theme.line
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 62
-                    height: 62
-                    radius: 31
-                    color: theme.bg
-                    border.color: theme.accent
-                    Text {
-                        anchors.centerIn: parent
-                        color: theme.fg
-                        font.pixelSize: 10
-                        text: root.phase === Interaction.FAST_PULL ? "CANCEL" : "PINNED"
-                    }
-                }
-            }
-            MouseArea {
+            SpiralMenu {
+                id: menu
                 anchors.fill: parent
-                hoverEnabled: true
-                acceptedButtons: Qt.AllButtons
+                theme: paletteManager
+                items: Array.from({length: 16}, (_,i) => ({title:"Slot "+i,hint:"Test",icon:"folder",children:i===0?[1,2,3,4].map(n=>({title:"Card "+n,hint:"Choose"})):null}))
+                contextName: "Desktop"
+                primaryTitle: "Open"
+                hx: overlay.hx
+                hy: overlay.hy
+                phase: root.phase
+                pointer: root.pointer
+                origin: root.origin
                 focus: true
-                Keys.onEscapePressed: root.closeMenu()
-                onPressed: root.closeMenu()
-                onPositionChanged: e => root.pointer = Qt.point(e.x,e.y)
+                Keys.onPressed: e => key(e)
+                onActivate: entry => { console.log("chosen",entry.title); root.closeMenu() }
+                onHubAction: i => root.closeMenu()
+                onLock: locked => root.phase = locked ? Interaction.BRANCH_LOCKED : Interaction.PINNED
+                onDismiss: root.closeMenu()
+            }
+            onVisibleChanged: if (visible) { menu.reset(); root.activeMenu = menu }
+            HoverHandler {
+                onPointChanged: if (hovered) root.pointer = point.position
             }
         }
     }

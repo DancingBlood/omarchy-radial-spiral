@@ -16,6 +16,7 @@ Item {
         path: Quickshell.env("HOME")+"/.local/state/omarchy-radial/mru.json"
         printErrors: false
         atomicWrites: true
+        onSaveFailed: Quickshell.execDetached(["notify-send","Radial menu","Could not save launch history"])
         onLoaded: {
             try {
                 const data = JSON.parse(text())

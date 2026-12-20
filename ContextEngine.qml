@@ -5,9 +5,13 @@ import Quickshell.Hyprland
 
 Item {
     id: engine
+    readonly property var activeWindow: Hyprland.activeToplevel?.lastIpcObject
+        ?? Hyprland.toplevels.values.find(w=>w.lastIpcObject?.focusHistoryID===0)?.lastIpcObject ?? null
+    Component.onCompleted: Hyprland.refreshToplevels()
     property string contextName: "Desktop"
-    property string cwd: home
+    property var cwd: home
     property string pending: ""
+    property string originalWindow: ""
     property string browser: ""
     property int generation: 0
     property string selectionHint: "Review before sending"
@@ -32,10 +36,10 @@ Item {
             action("Launch Agent","Run "+agent+" here","system-run","agent"),
             action("Lazygit Here","Git dashboard","git","git"),
             action("Open Folder Here","Browse files","folder","files"),
-            action("Copy Path","Copy working directory","edit-copy","copy"),terminal]
+            action("Copy Path",cwd || "Finding directory","edit-copy","copy"),terminal]
         case "Editor": return [action("Send Selection","Review with "+agent,"system-run","ask"),
-            action("Project Terminal","Shell in project","utilities-terminal","terminal"),
-            action("Git Diff","Inspect changes","git","diff"),windowActions[0]]
+            action("Project Terminal",cwd || "Finding directory","utilities-terminal","terminal"),
+            action("Git Diff",cwd || "Finding directory","git","diff"),windowActions[0]]
         case "Browser": return [action("Ask Agent",selectionHint,"system-run","ask"),
             action("Copy Clean URL","Strip tracking parameters","edit-copy","url"),
             action("Private Window","Browse privately","web-browser","private")]
@@ -63,6 +67,7 @@ Item {
                             engine.cwd = text.startsWith("/") ? text.replace(/\n$/,"") : ""
                             const action = engine.pending
                             engine.pending = ""
+                            if (!engine.cwd) engine.cwd = null
                             if (action && engine.cwd) engine.run(action)
                             else if (!engine.cwd) Quickshell.execDetached(["notify-send","Could not resolve working directory"])
                         }
@@ -77,7 +82,8 @@ Item {
         generation++
         pending = ""
         cwd = home
-        const win = desktop ? null : Hyprland.activeToplevel?.lastIpcObject
+        const win = desktop ? null : activeWindow
+        originalWindow = win?.address || ""
         const app = (win?.["class"] || "").toLowerCase()
         const term = /ghostty|foot|alacritty|kitty/.test(app)
         contextName = /(^|[.\-])(nvim|neovim|code|zed|helix)([.\-]|$)/.test(app) || (term && /\b(nvim|neovim|helix)\b/i.test(win.title)) ? "Editor" :
@@ -92,6 +98,10 @@ Item {
     }
     function run(id: string): void {
         if (!cwd && (id.startsWith("run-") || ["terminal","git","diff","agent","ask","copy","files"].includes(id))) {
+            if (cwd===null) {
+                Quickshell.execDetached(["notify-send","Directory unavailable","Reopen the menu to retry"])
+                return
+            }
             pending = id
             return
         }
@@ -103,12 +113,21 @@ Item {
             screen:["omarchy-capture-screenshot","fullscreen"],themes:["omarchy-theme-switcher"],
             lock:["omarchy-system-lock"],power:["omarchy-menu","summon","system"],
             display:["omarchy-shell","shell","toggle","omarchy.monitor"],clipboard:["omarchy-clipboard-open"],
-            launcher:["omarchy-menu","summon","root"],pin:["omarchy-hyprland-window-pop"],
+            launcher:["omarchy-menu","summon","root"],
             url:[Quickshell.shellDir+"/selection.sh","--url"],
             private:browser.includes("firefox") ? ["firefox","--private-window"] : ["omarchy-launch-browser","--private"]
         }
-        const dispatch = {float:'hl.dsp.window.float({action="toggle"})', fullscreen:'hl.dsp.window.fullscreen({mode="fullscreen"})', workspace:'hl.dsp.focus({workspace="m+1"})'}
-        if (dispatch[id]) Hyprland.dispatch(dispatch[id])
+        if (["float","fullscreen","pin"].includes(id)) {
+            const win = Hyprland.toplevels.values.find(w=>w.lastIpcObject?.address===originalWindow)?.lastIpcObject
+            if (!win || !/^0x[0-9a-f]+$/i.test(originalWindow)) {
+                Quickshell.execDetached(["notify-send","Original window unavailable"])
+                return
+            }
+            const target = 'window="address:'+originalWindow+'"'
+            if (id==="pin" && !win.floating) Hyprland.dispatch('hl.dsp.window.float({'+target+',action="on"})')
+            const options = id==="fullscreen" ? ',mode="fullscreen"' : id==="float" ? ',action="toggle"' : ""
+            Hyprland.dispatch("hl.dsp.window."+id+"({"+target+options+"})")
+        } else if (id==="workspace") Hyprland.dispatch('hl.dsp.focus({workspace="m+1"})')
         else if (id.startsWith("run-")) Quickshell.execDetached(shell.concat(["-e",id.slice(4)]))
         else if (commands[id]) Quickshell.execDetached(commands[id])
     }

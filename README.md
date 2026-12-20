@@ -12,7 +12,7 @@ cd omarchy-radial-spiral
 ./install.sh
 ```
 
-Use `./install.sh --thumb` to also bind mouse button 276. Check whether another app needs that button first. The installer links this checkout into `~/.config/quickshell/omarchy-radial`, links the user theme template, appends a paired binding and an autostart command, reloads Hyprland and starts the daemon. Keep the checkout in place. Older .conf configurations require manual integration.
+For an upgrade from the initial release, `./install.sh --adopt` marks the exact original binding and autostart lines for removal on uninstall. Use this only for lines you want the installer to own. Use `./install.sh --thumb` to also bind mouse button 276. Check whether another app needs that button first. The installer links this checkout into `~/.config/quickshell/omarchy-radial`, links the user theme template, appends a paired binding and an autostart command, reloads Hyprland and starts the daemon. Keep the checkout in place. Older .conf configurations require manual integration.
 
 ## Use the menu
 
@@ -32,15 +32,15 @@ Use `./install.sh --thumb` to also bind mouse button 276. Check whether another 
 | Escape | Back out of a branch, clear search, or dismiss |
 | Click outside | Dismiss or back out of the branch |
 
-The first character reserves j, k and digits 1–4 for shortcuts. Once a query starts, those characters become text. Scroll backward from the start to reach additional actions such as Agents and Quick Capture.
+The first character reserves j, k and digits 1–4 for shortcuts. Press `/` first to search for a title starting with a reserved key. Once a query starts, those characters become text. Scroll backward from the start to reach additional actions such as Agents and Quick Capture.
 
 Desktop actions cover terminals, screenshots, themes, display settings and power. Terminal actions use Omarchy's terminal working-directory helper. Editor detection uses the app class and terminal title. A GUI editor's process directory can differ from its project. Browser actions include reviewing a selection, cleaning a selected URL and opening a private window.
 
-Set `RADIAL_AGENT` in the daemon environment to choose an executable. The default is `claude`. The selection action reads primary selection first and falls back to clipboard text. Review the escaped preview in the terminal before approving the first 8,192 characters. Approved text is passed as an argument to the agent and may be visible to local process inspection. Avoid sending secrets.
+Set `RADIAL_AGENT` in the daemon environment to choose an executable. The default is `claude`. The selection action reads primary selection first and falls back to clipboard text. Review the escaped preview in the terminal before approving the first 8,192 characters. For the default `claude` command, the selection goes to a one-shot review over stdin with built-in tools disabled. Other executables receive it as an argument visible to local process inspection. Avoid sending secrets.
 
 ## Architecture
 
-One Quickshell daemon owns CLOSED, FAST_PULL, PINNED and BRANCH_LOCKED. Each output has a background input surface and a prewarmed transparent overlay. Closed overlays have an empty input region and no keyboard focus. Omarchy's bind_hold pairs press and release even when modifiers change. Cursor lookup runs asynchronously. The hub clamps in logical output coordinates while a tether marks the original click.
+One Quickshell daemon owns CLOSED, FAST_PULL, PINNED and BRANCH_LOCKED. Each output has a background input surface and a prewarmed transparent overlay. Closed overlays have an empty input region and no keyboard focus. Omarchy's bind_hold pairs press and release even when modifiers change. Cursor lookup uses the Hyprland request socket with a 350 ms timeout. Quickshell may log PeerClosedError when Hyprland closes a completed reply. The hub clamps in logical output coordinates while a tether marks the original click.
 
 Geometry.js computes the golden spiral and invisible angular sectors. Branch.js positions cards, separates overlapping rectangles and constructs the convex pointer corridor. ThemeManager watches rendered JSON and colors.toml. AppModel reads DesktopEntries and stores the last 100 requested app launches in `~/.local/state/omarchy-radial/mru.json`. ContextEngine uses Hyprland's active window and asynchronous probes. No Python service runs.
 
@@ -54,11 +54,13 @@ hyprctl configerrors
 node tests/geometry.mjs
 node tests/branch.mjs
 bash tests/install.sh
+bash tests/interaction.sh
+bash tests/selection.sh
 ```
 
 The Node tests exercise sector boundaries, wheel normalization and 900 branch layouts. The installer test uses a temporary home with stubbed compositor commands. For live verification, check a pinned menu and a held flick on each monitor, switch between light and dark themes, and launch an app twice to check promotion. Verify app-specific right-clicks separately.
 
-The development machine recorded 7–8 ms from IPC handling to the first Qt frame swap over five prewarmed opens with keyboard focus disabled. This excludes starting the IPC client and display scanout. Physical trackpad behavior, end-to-end latency and sustained 120 fps remain unverified. Some installed SVG icons produced Qt path warnings.
+Run `bash tests/timing.sh` for five visible test opens on the current monitor. The isolated copy disables pointer and keyboard capture. Its frame counters cover the IPC handler through Qt frame swap. Command startup and physical display latency are outside this measurement. See [the specialist review](REVIEW.md) for results and limitations.
 
 After changing QML, restart the daemon with the following commands.
 
@@ -70,4 +72,4 @@ qs -c omarchy-radial -d -n
 
 ## Uninstall
 
-Run `./uninstall.sh` from this checkout. It stops the daemon, removes the matching bindings, autostart line and links, then reloads Hyprland. Launch history stays in place. The generated theme JSON expires on a subsequent theme change.
+Run `./uninstall.sh` from this checkout. It stops the daemon, removes the managed bindings, autostart line and links, then reloads Hyprland. Launch history stays in place. The generated theme JSON expires on a subsequent theme change.

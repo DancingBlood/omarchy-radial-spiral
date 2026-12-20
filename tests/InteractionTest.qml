@@ -1,0 +1,70 @@
+import QtQuick
+import Quickshell
+
+ShellRoot {
+    ThemeManager { id: colors }
+    SpiralMenu {
+        id: menu
+        width: 900
+        height: 700
+        hx: 450
+        hy: 350
+        phase: Interaction.PINNED
+        theme: colors
+        origin: Qt.point(450,350)
+        pointer: origin
+        contextName: "Desktop"
+        primaryTitle: "Terminal"
+        contextCount: 1
+        items: ["Terminal","Kitty","Browser","Files","Editor","A","B","C","D","E","F","Zebra"].map(t=>({title:t,hint:"Launch",icon:"folder"}))
+        property string launched: ""
+        onActivate: entry => launched=entry.title
+        onLock: locked => phase = locked ? Interaction.BRANCH_LOCKED : Interaction.PINNED
+    }
+    function check(ok,name) {
+        if (!ok) throw new Error(name)
+    }
+    Timer {
+        running: true
+        interval: 30
+        onTriggered: {
+            check(colors.bg.a===1,"system fallback")
+            check(!colors.parse("{bad"),"invalid palette")
+            colors.paletteData={background:"#888888",foreground:"#888888",accent:"#888888"}
+            check(colors.contrast(colors.bg,colors.fg)>4.5,"contrast correction")
+            menu.filter("Zebra")
+            check(menu.target===-1,"shortest route")
+            menu.clickAt(627,248)
+            check(menu.launched==="Terminal","click during search animation")
+            menu.key({key:Qt.Key_Return,text:""})
+            check(menu.launched==="Zebra","Enter chooses search result")
+            menu.filter("zzz")
+            menu.key({key:Qt.Key_Return,text:""})
+            check(menu.noMatch && menu.launched==="Zebra","zero matches")
+            menu.reset()
+            menu.key({key:Qt.Key_Slash,text:"/"})
+            menu.key({key:Qt.Key_K,text:"k"})
+            check(menu.current.title==="Kitty","reserved key")
+            menu.reset()
+            menu.phase=Interaction.FAST_PULL
+            menu.pointer=Qt.point(560,350)
+            menu.pointer=menu.origin
+            check(menu.armed && menu.aim===-1,"out and back cancels")
+            menu.hx=235; menu.hy=235
+            menu.origin=Qt.point(10,10)
+            menu.pointer=Qt.point(10,10)
+            menu.reset()
+            menu.pointer=Qt.point(80,10)
+            check(menu.armed && menu.aim>=0,"corner flick arms")
+            menu.pointer=Qt.point(12,10)
+            check(menu.armed && menu.aim===-1,"corner return cancels")
+            menu.select({children:menu.items.slice(0,2)},null,Qt.point(450,406))
+            check(menu.locked && menu.anchorPoint.y===406,"hub anchor")
+            menu.key({key:Qt.Key_Down,text:""})
+            menu.key({key:Qt.Key_Return,text:""})
+            check(menu.launched==="Kitty","branch keyboard")
+            console.log("interaction checks passed")
+            Qt.quit()
+        }
+    }
+}

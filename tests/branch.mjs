@@ -11,7 +11,8 @@ for (const [width, height] of [[800,600],[1600,1000],[1920,1080]]) {
             for (let n = 1; n <= 12; n++) {
                 const hub = {x:Math.max(235,Math.min(width-235,x)), y:Math.max(235,Math.min(height-235,y))}
                 const cards = layout({x,y},n,width,height,hub)
-                const hull = corridor({x,y}, cards)
+                const entry = {x:hub.x+110,y:hub.y-40}
+                const hull = corridor({x,y}, cards,entry)
                 assert.equal(cards.length,n)
                 assert(!inside(hull,{x:-100,y:-100}))
                 cards.forEach((a,i) => {
@@ -22,7 +23,8 @@ for (const [width, height] of [[800,600],[1600,1000],[1920,1080]]) {
                     for (const u of [a.x,a.x+w])
                         for (const v of [a.y,a.y+h])
                             for (let t = 0; t <= 1; t += .125)
-                                assert(inside(hull,{x:x+t*(u-x), y:y+t*(v-y)}))
+                                for (const p of [{x,y},entry])
+                                    assert(inside(hull,{x:p.x+t*(u-p.x), y:p.y+t*(v-p.y)}))
                 })
             }
         }

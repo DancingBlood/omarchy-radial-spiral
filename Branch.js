@@ -75,13 +75,14 @@ function cross(a, b, p) {
     return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
 }
 
-function corridor(parent, cards) {
+function corridor(parent, cards, entry) {
     const points = []
     function corners(x, y, w, h) {
         for (const px of [x, x+w])
             for (const py of [y, y+h]) points.push({x:px, y:py})
     }
     corners(parent.x - 32, parent.y - 32, 64, 64)
+    if (entry) corners(entry.x-6,entry.y-6,12,12)
     for (const c of cards) corners(c.x, c.y, cardWidth, cardHeight)
     points.sort((a,b) => a.x - b.x || a.y - b.y)
     function chain() {

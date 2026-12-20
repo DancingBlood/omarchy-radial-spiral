@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Hyprland
 
 ShellRoot {
     id: root
@@ -22,7 +23,11 @@ ShellRoot {
         phase = Interaction.CLOSED
         output = null
         activeMenu = null
-        request = null
+        if (request) {
+            const old = request
+            request = null
+            old.destroy()
+        }
     }
     function place(s: var, x: real, y: real): void {
         origin = Qt.point(x,y)
@@ -49,22 +54,40 @@ ShellRoot {
         if (Date.now() - started < 240) phase = Interaction.PINNED
         else closeMenu()
     }
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            if (root.phase!==Interaction.CLOSED && !root.request && !Quickshell.screens.includes(root.output))
+                root.closeMenu()
+        }
+    }
+    Timer {
+        interval: 350
+        running: root.request!==null
+        onTriggered: root.closeMenu()
+    }
     Component {
         id: lookup
-        Process {
-            id: proc
-            command: ["hyprctl","cursorpos"]
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    if (root.request === proc) {
-                        const [x,y] = text.trim().split(",").map(Number)
-                        const s = Quickshell.screens.find(m => x >= m.x && y >= m.y && x < m.x+m.width && y < m.y+m.height)
-                        if (s) root.place(s,x-s.x,y-s.y)
-                        else root.closeMenu()
-                        root.request = null
-                    }
-                    proc.destroy()
-                }
+        Socket {
+            id: socket
+            path: Hyprland.requestSocketPath
+            parser: StdioCollector { id: reply; waitForEnd: false }
+            onConnectionStateChanged: {
+                if (connected) {
+                    write("/cursorpos")
+                    flush()
+                } else finishLookup()
+            }
+            onError: finishLookup()
+            function finishLookup(): void {
+                if (root.request!==socket) return
+                root.request=null
+                const match=/^(-?\d+),\s*(-?\d+)$/.exec(reply.text.trim())
+                const x=Number(match?.[1]), y=Number(match?.[2])
+                const screen=Quickshell.screens.find(m=>x>=m.x && y>=m.y && x<m.x+m.width && y<m.y+m.height)
+                if (screen) root.place(screen,x-screen.x,y-screen.y)
+                else root.closeMenu()
+                socket.destroy()
             }
         }
     }
@@ -74,7 +97,7 @@ ShellRoot {
             root.begin(mode === "fastpull")
             contextEngine.inspect(false)
             root.request = lookup.createObject(root)
-            root.request.running = true
+            root.request.connected = true
         }
         function release(): void { root.finish() }
         function toggle(): void { if (root.phase) root.closeMenu(); else open("pinned") }
@@ -116,8 +139,8 @@ ShellRoot {
             WlrLayershell.namespace: "radial-overlay"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-            readonly property real hx: Math.max(235,Math.min(width-235,root.origin.x))
-            readonly property real hy: Math.max(235,Math.min(height-235,root.origin.y))
+            readonly property real hx: width<470 ? width/2 : Math.max(235,Math.min(width-235,root.origin.x))
+            readonly property real hy: height<470 ? height/2 : Math.max(235,Math.min(height-235,root.origin.y))
             Rectangle {
                 visible: overlay.opened
                 x: root.origin.x
@@ -132,17 +155,20 @@ ShellRoot {
                 id: menu
                 visible: overlay.opened || warmup.running
                 opacity: overlay.opened ? 1 : 0.001
-                anchors.fill: parent
+                scale: Math.min(1,overlay.width/470,overlay.height/470)
+                transformOrigin: Item.TopLeft
+                width: overlay.width/scale
+                height: overlay.height/scale
                 theme: paletteManager
                 items: root.catalog
                 contextCount: contextEngine.actions.length
                 contextName: contextEngine.contextName
                 primaryTitle: items[0]?.title || ""
-                hx: overlay.hx
-                hy: overlay.hy
+                hx: overlay.hx/scale
+                hy: overlay.hy/scale
                 phase: overlay.opened ? root.phase : Interaction.CLOSED
-                pointer: root.pointer
-                origin: root.origin
+                pointer: Qt.point(root.pointer.x/scale,root.pointer.y/scale)
+                origin: Qt.point(root.origin.x/scale,root.origin.y/scale)
                 focus: true
                 Keys.onPressed: e => key(e)
                 onActivate: entry => {
@@ -152,7 +178,7 @@ ShellRoot {
                 }
                 onHubAction: i => {
                     if (i===0) menu.select(menu.items[0])
-                    else if (i===3) menu.select(contextEngine.extras[0])
+                    else if (i===3) menu.select(contextEngine.extras[0],null,Qt.point(menu.hx,menu.hy+56))
                     else { root.closeMenu(); contextEngine.run(["","ask","launcher","","clipboard"][i]) }
                 }
                 onLock: locked => root.phase = locked ? Interaction.BRANCH_LOCKED : Interaction.PINNED

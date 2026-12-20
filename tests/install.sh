@@ -13,3 +13,14 @@ for file in bindings autostart; do echo '-- untouched' >"$HOME/.config/hypr/$fil
 for file in bindings autostart; do
   [[ $(cat "$HOME/.config/hypr/$file.lua") == '-- untouched' ]]
 done
+binding='o.bind_hold("mouse:276", "Open radial", "qs -c omarchy-radial ipc call radial open fastpull", "Release radial", "qs -c omarchy-radial ipc call radial release")'
+echo "$binding" >>"$HOME/.config/hypr/bindings.lua"
+./install.sh --thumb
+./uninstall.sh
+grep -Fxq "$binding" "$HOME/.config/hypr/bindings.lua"
+./install.sh --thumb --adopt
+./uninstall.sh
+if grep -Fq "$binding" "$HOME/.config/hypr/bindings.lua"; then exit 1; fi
+touch "$HOME/.config/omarchy/themed/radial-spiral-theme.json.tpl"
+if ./install.sh 2>/dev/null; then exit 1; fi
+[[ ! -L $HOME/.config/quickshell/omarchy-radial ]]

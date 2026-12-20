@@ -6,14 +6,16 @@ Item {
     id: fan
     required property var theme
     required property point anchorPoint
+    required property point entryPoint
     required property point hubPoint
     required property point pointer
     required property var entries
     required property int selectedIndex
     signal choose(int index)
+    signal highlight(int index)
     signal collapse()
     readonly property var cards: Branch.layout(anchorPoint, entries.length, width, height, hubPoint)
-    readonly property var hull: Branch.corridor(anchorPoint, cards)
+    readonly property var hull: Branch.corridor(anchorPoint, cards, entryPoint)
 
     onPointerChanged: {
         if (!visible || Branch.inside(hull, pointer)) grace.stop()
@@ -31,7 +33,7 @@ Item {
             id: card
             required property int index
             required property var modelData
-            readonly property bool active: hover.hovered || (fan.selectedIndex === index && !fan.cards.some(c => fan.pointer.x>=c.x && fan.pointer.x<=c.x+card.width && fan.pointer.y>=c.y && fan.pointer.y<=c.y+card.height))
+            readonly property bool active: fan.selectedIndex === index
             x: modelData.x
             y: modelData.y
             width: Branch.cardWidth
@@ -39,7 +41,7 @@ Item {
             radius: 15
             color: active ? Qt.tint(fan.theme.glass, Qt.alpha(fan.theme.accent, .2)) : fan.theme.glass
             border.color: active ? fan.theme.accent : fan.theme.line
-            HoverHandler { id: hover }
+            HoverHandler { onHoveredChanged: if (hovered) fan.highlight(card.index) }
             MouseArea { anchors.fill: parent; onClicked: fan.choose(card.index) }
             Column {
                 anchors.verticalCenter: parent.verticalCenter

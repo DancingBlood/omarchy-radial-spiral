@@ -24,8 +24,10 @@ Item {
 
     property real target: 0
     property real offset: target
-    Behavior on offset { NumberAnimation { duration: 145; easing.type: Easing.OutCubic } }
+    Behavior on offset { enabled: menu.phase !== Interaction.CLOSED && Math.abs(menu.target-menu.offset)<=4; NumberAnimation { id: travel; duration: 145; easing.type: Easing.OutCubic } }
     property string query: ""
+    property bool searching: false
+    property point entryPoint
     property int keyboard: -1
     property var parentEntry: null
     property point anchorPoint
@@ -33,15 +35,22 @@ Item {
     readonly property real dx: pointer.x-hx
     readonly property real dy: pointer.y-hy
     readonly property real distance: Math.hypot(dx,dy)
-    readonly property bool armed: Math.hypot(pointer.x-origin.x,pointer.y-origin.y)>22
-    readonly property int aim: distance>82 && armed ? G.sector(dx,dy) : -1
-    readonly property int slotIndex: phase === Interaction.FAST_PULL ? aim :
-        keyboard >= 0 ? keyboard : armed && distance>82 && distance<240 ? G.sector(dx,dy) : -1
-    readonly property int index: slotIndex<0 || noMatch ? -1 : G.wrap(Math.round(keyboard>=0 ? target : offset)+slotIndex,items.length)
+    property bool armed: false
+    readonly property bool displaced: Math.hypot(pointer.x-origin.x,pointer.y-origin.y)*scale>22
+    readonly property int aim: distance>82 && displaced ? G.sector(dx,dy) : -1
+
+    readonly property var highlighted: phase===Interaction.FAST_PULL
+        ? (aim<0 ? null : aim)
+        : keyboard>=0 ? Math.round(target) : armed ? G.displayedNumber(dx,dy,offset) : null
+    readonly property int index: highlighted===null || noMatch ? -1 : G.wrap(highlighted,items.length)
     readonly property bool noMatch: query.length>0 && keyboard<0
     readonly property var current: items[index] ?? null
     readonly property bool locked: phase === Interaction.BRANCH_LOCKED
-    onPointerChanged: if (!query && !locked) keyboard = -1
+    onDisplacedChanged: if (displaced && phase!==Interaction.CLOSED) armed=true
+    onPointerChanged: {
+        if (phase===Interaction.CLOSED) return
+        if (!searching && !locked) keyboard=-1
+    }
     Timer {
         id: settle
         interval: 110
@@ -53,13 +62,18 @@ Item {
         onTriggered: if (menu.phase === Interaction.PINNED && menu.current?.children && menu.keyboard < 0)
                          menu.select(menu.current)
     }
-    onCurrentChanged: {
+    readonly property bool scrolling: settle.running || travel.running
+    onScrollingChanged: updateDwell()
+    onCurrentChanged: updateDwell()
+    function updateDwell() {
         dwell.stop()
-        if (current?.children && phase === Interaction.PINNED && keyboard<0) dwell.restart()
+        if (!scrolling && !searching && current?.children && phase === Interaction.PINNED && keyboard<0) dwell.restart()
     }
     function reset(): void {
         settle.stop()
         dwell.stop()
+        armed = false
+        searching = false
         query = ""
         keyboard = -1
         parentEntry = null
@@ -69,19 +83,21 @@ Item {
         lock(false)
         parentEntry = null
     }
-    function select(entry: var): void {
+    function select(entry,number=highlighted,anchor=null) {
         if (!entry) return
         if (!entry.children) { activate(entry); return }
         settle.stop()
         target = Math.round(target)
-        const u = Math.max(0,slotIndex)
-        anchorPoint = Qt.point(hx+G.radius(u)*Math.cos(G.angle(u)),hy+G.radius(u)*Math.sin(G.angle(u)))
+        const u = (number ?? target)-offset
+        anchorPoint = anchor ?? Qt.point(hx+G.radius(u)*Math.cos(G.angle(u)),hy+G.radius(u)*Math.sin(G.angle(u)))
+        entryPoint = pointer
         childIndex = 0
         parentEntry = entry
         lock(true)
     }
     function filter(value: string): void {
         settle.stop()
+        searching = !!value
         query = value
         keyboard = -1
         if (!value) return
@@ -90,7 +106,7 @@ Item {
             const score = items[i].title.toLowerCase().indexOf(value.toLowerCase())
             if (score>=0 && score<best) {
                 best = score
-                target = i
+                target = G.nearestTarget(i,offset,items.length)
                 keyboard = 0
             }
         }
@@ -99,7 +115,7 @@ Item {
         e.accepted = true
         if (e.key === Qt.Key_Escape) {
             if (locked) back()
-            else if (query) filter("")
+            else if (searching) filter("")
             else dismiss()
             return
         }
@@ -113,11 +129,17 @@ Item {
         } else if (enter) {
             if (!noMatch) select(current ?? items[G.wrap(Math.round(target),items.length)])
         } else if (e.key===Qt.Key_Backspace) filter(query.slice(0,-1))
-        else if (!query && /^[1-4]$/.test(e.text)) hubAction(Number(e.text))
-        else if (!query && (step || e.text==="j" || e.text==="k")) {
+        else if (!searching && e.text==="/") searching=true
+        else if (!searching && /^[1-4]$/.test(e.text)) hubAction(Number(e.text))
+        else if (!searching && (step || e.text==="j" || e.text==="k")) {
             keyboard = 0
             target = Math.round(target)+(step || (e.text==="j" ? 1 : -1))
         } else if (e.text && e.text>=" " && query.length<48) filter(query+e.text)
+    }
+    function clickAt(x: real,y: real): void {
+        const number = G.displayedNumber(x-hx,y-hy,offset)
+        if (number===null || !items.length || noMatch) { dismiss(); return }
+        select(items[G.wrap(number,items.length)],number)
     }
     MouseArea {
         anchors.fill: parent
@@ -128,8 +150,7 @@ Item {
             else if (menu.phase === Interaction.PINNED) {
                 if (e.button!==Qt.LeftButton) menu.dismiss()
                 else if (hit>=0) menu.hubAction(hit)
-                else if (menu.distance<=240 && menu.current) menu.select(menu.current)
-                else menu.dismiss()
+                else menu.clickAt(e.x,e.y)
             }
         }
         onWheel: e => {
@@ -148,7 +169,7 @@ Item {
             readonly property int number: Math.floor(menu.offset)+index-1
             readonly property real u: number-menu.offset
             readonly property var entry: menu.items[G.wrap(number,menu.items.length)]
-            readonly property bool active: menu.index>=0 && number===Math.round(menu.keyboard>=0 ? menu.target : menu.offset)+menu.slotIndex && !menu.locked
+            readonly property bool active: menu.index>=0 && number===menu.highlighted && !menu.locked
             readonly property real tail: Math.max(0,(u-7)/2)
             readonly property real exitAmount: Math.max(0,-u)
             readonly property real blurSize: tail ? 2+8*tail : 14*exitAmount
@@ -217,18 +238,21 @@ Item {
     }
     Rectangle {
         z: 3
-        visible: !menu.locked && (!!menu.current || !!menu.query)
+        visible: !menu.locked && (!!menu.current || menu.searching || coreFocus)
+        readonly property bool coreFocus: menu.armed && hub.activeButton===0 && !menu.searching
+        readonly property real u: menu.highlighted===null ? 0 : menu.highlighted-menu.offset
         width: 200
-        height: 49
+        height: menu.searching ? 69 : 49
         radius: 16
-        x: Math.max(16,Math.min(menu.width-width-16,menu.hx-width/2))
-        y: Math.max(16,Math.min(menu.height-height-16,menu.hy>300 ? menu.hy-285 : menu.hy+236))
+        x: Math.max(16,Math.min(menu.width-width-16,menu.hx+(coreFocus ? 0 : G.radius(u)*Math.cos(G.angle(u)))-width/2))
+        readonly property real labelY: menu.hy+(coreFocus ? -48 : G.radius(u)*Math.sin(G.angle(u)))
+        y: Math.max(16,Math.min(menu.height-height-16,labelY-height-44>=16 ? labelY-height-44 : labelY+44))
         color: menu.theme.glass
         border.color: menu.theme.line
         Column {
             anchors.centerIn: parent
             Repeater {
-                model: [menu.current?.title ?? "No matches", menu.query || menu.current?.hint || ""]
+                model: [menu.current?.title ?? (menu.searching ? (menu.query ? "No matches" : "Search") : menu.primaryTitle), menu.current?.hint || ""].concat(menu.searching ? ["/ "+menu.query] : [])
                 Text {
                     required property int index
                     required property string modelData
@@ -251,6 +275,8 @@ Item {
         sourceComponent: FractalBranch {
             theme: menu.theme
             anchorPoint: menu.anchorPoint
+            entryPoint: menu.entryPoint
+            onHighlight: i => menu.childIndex = i
             hubPoint: Qt.point(menu.hx,menu.hy)
             pointer: menu.pointer
             entries: menu.parentEntry?.children ?? []

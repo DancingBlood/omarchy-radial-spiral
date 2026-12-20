@@ -8,3 +8,15 @@ function delta(wheel) {
     const d = wheel.pixelDelta.y && Math.abs(wheel.angleDelta.y)<120 ? wheel.pixelDelta.y/65 : wheel.angleDelta.y/120
     return Math.max(-1,Math.min(1,-d))
 }
+
+function nearestTarget(index, offset, length) {
+    return index + Math.round((offset-index)/length)*length
+}
+
+function displayedNumber(x,y,offset) {
+    const distance = Math.hypot(x,y)
+    if (distance<=82 || distance>240) return null
+    const start = Math.round(offset)
+    const position = (Math.atan2(y,x)*180/Math.PI+30)/45
+    return start + wrap(Math.round(position+offset)-start,8)
+}

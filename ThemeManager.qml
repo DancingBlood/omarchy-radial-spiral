@@ -7,9 +7,22 @@ Item {
     readonly property string home: Quickshell.env("HOME")
     readonly property string current: home + "/.local/state/omarchy/current/theme/"
     property var paletteData: null
-    readonly property color bg: paletteData?.background ?? "transparent"
-    readonly property color fg: paletteData?.foreground ?? "transparent"
-    readonly property color accent: paletteData?.accent ?? fg
+    SystemPalette { id: systemColors }
+    readonly property color bg: paletteData?.background ?? systemColors.window
+    readonly property color candidate: paletteData?.foreground ?? systemColors.windowText
+    readonly property color fg: contrast(bg,candidate)>=4.5 ? candidate :
+        (luminance(bg)>.179 ? Qt.rgba(0,0,0,1) : Qt.rgba(1,1,1,1))
+    readonly property color highlight: paletteData?.accent ?? systemColors.highlight
+    readonly property color accent: contrast(bg,highlight)>=3 ? highlight : Qt.tint(highlight,Qt.alpha(fg,.55))
+
+    function luminance(c: color): real {
+        function linear(v) { return v<=.04045 ? v/12.92 : Math.pow((v+.055)/1.055,2.4) }
+        return .2126*linear(c.r)+.7152*linear(c.g)+.0722*linear(c.b)
+    }
+    function contrast(a: color,b: color): real {
+        const x=luminance(a), y=luminance(b)
+        return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)
+    }
     readonly property bool light: bg.r * .213 + bg.g * .715 + bg.b * .072 > .5
     readonly property color glass: Qt.alpha(bg, light ? .95 : .9)
     readonly property color line: Qt.alpha(fg, light ? .24 : .32)

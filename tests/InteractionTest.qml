@@ -14,8 +14,6 @@ ShellRoot {
         theme: colors
         origin: Qt.point(450,350)
         pointer: origin
-        contextName: "Desktop"
-        primaryTitle: "Terminal"
         section: "Apps"
         onSwitchSection: value => section=value
         items: ["Terminal","Kitty","Browser","Files","Editor","A","B","C","D","E","F","Zebra"].map(t=>({title:t,hint:"Launch",icon:"folder"}))
@@ -30,6 +28,11 @@ ShellRoot {
         running: true
         interval: 30
         onTriggered: {
+            menu.filter("Kitty")
+            for (const expected of ["Files","Edit","Apps"]) {
+                menu.clickAt(menu.hx,menu.hy)
+                check(menu.section===expected && menu.phase===Interaction.PINNED && !menu.query && !menu.launched,"center cycle "+expected)
+            }
             menu.key({key:Qt.Key_Tab,text:""})
             check(menu.section==="Files","switch to Files")
             menu.key({key:Qt.Key_Tab,text:""})
@@ -78,6 +81,8 @@ ShellRoot {
             check(menu.current.title==="Kitty","reserved key")
             menu.reset()
             menu.phase=Interaction.FAST_PULL
+            menu.clickAt(menu.hx,menu.hy)
+            check(menu.phase===Interaction.FAST_PULL && menu.section==="Edit","fast pull ignores center")
             menu.pointer=Qt.point(560,350)
             menu.pointer=menu.origin
             check(menu.armed && menu.aim===-1,"out and back cancels")
@@ -94,6 +99,8 @@ ShellRoot {
             menu.key({key:Qt.Key_Down,text:""})
             menu.key({key:Qt.Key_Return,text:""})
             check(menu.launched==="Kitty","branch keyboard")
+            menu.clickAt(menu.hx,menu.hy)
+            check(menu.section==="Apps" && !menu.locked && menu.launched==="Kitty","center exits branch and switches")
             console.log("interaction checks passed")
             Qt.quit()
         }

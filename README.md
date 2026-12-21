@@ -1,6 +1,6 @@
 # Omarchy Radial Spiral
 
-![Desktop spiral with the terminal selected](docs/desktop.png)
+![Desktop spiral with the center set to Apps](docs/desktop.png)
 
 **Right-click** on the desktop or over an app on any monitor. Use **Shift + right-click** to bypass the radial and send the modified click directly to the app. Some apps treat Shift differently. **Super + right-click** still resizes windows. **Super + Alt + right-click** opens the app launcher with context actions.
 
@@ -23,12 +23,12 @@ For an upgrade from the initial release, `./install.sh --adopt` marks the exact 
 | Flick and release | Run the aimed action or open its branch |
 | Hold and release in the hub | Cancel |
 | Quick right-click without moving | Pin the menu |
-| Apps, Files, Edit or Tab / Shift+Tab | Switch menus without losing the original target |
+| Click the center or press Tab | Cycle Apps → Files → Edit without closing the menu |
 | Wheel or trackpad | Scroll, then settle to the closest slot |
 | Hover a three-dot icon | Open its branch after 140 ms |
 | Left-click an icon or card | Select it |
 | 1 / 2 / 3 / 4 | Ask an agent, open Omarchy, manage windows, open clipboard |
-| Center | Run the context's first action or return from a branch |
+| Shift+Tab | Cycle in reverse |
 | j / k or arrows | Step through actions |
 | Type a title | Move the best substring match to the focal slot |
 | Enter or Right | Choose the selection |

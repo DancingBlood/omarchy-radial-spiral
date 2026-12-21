@@ -12,7 +12,9 @@ Item {
     required property string section
     signal switchSection(string value)
     readonly property var sections: ["Apps","Files","Edit"]
-    readonly property bool overSwitch: pointer.x>=bar.x && pointer.x<=bar.x+bar.width && pointer.y>=bar.y && pointer.y<=bar.y+bar.height
+    function cycle(step: int): void {
+        change(sections[G.wrap(sections.indexOf(section)+step,sections.length)])
+    }
     function change(value: string): void {
         if (locked) back()
         reset()
@@ -23,8 +25,6 @@ Item {
     required property point origin
     required property real hx
     required property real hy
-    required property string contextName
-    required property string primaryTitle
     signal activate(var entry)
     signal hubAction(int index)
     signal dismiss()
@@ -49,7 +49,7 @@ Item {
 
     readonly property var highlighted: phase===Interaction.FAST_PULL
         ? (aim<0 ? null : aim)
-        : overSwitch ? null : keyboard>=0 ? Math.round(target) : armed ? G.displayedNumber(dx,dy,offset) : null
+        : keyboard>=0 ? Math.round(target) : armed ? G.displayedNumber(dx,dy,offset) : null
     readonly property int index: highlighted===null || noMatch ? -1 : G.wrap(highlighted,items.length)
     readonly property bool noMatch: query.length>0 && keyboard<0
     readonly property var current: items[index] ?? null
@@ -130,7 +130,7 @@ Item {
         }
         if (phase === Interaction.FAST_PULL) return
         if (e.key===Qt.Key_Tab || e.key===Qt.Key_Backtab) {
-            change(sections[G.wrap(sections.indexOf(section)+(e.key===Qt.Key_Tab ? 1 : -1),sections.length)])
+            cycle(e.key===Qt.Key_Tab ? 1 : -1)
             return
         }
         const enter = e.key===Qt.Key_Return || e.key===Qt.Key_Enter || e.key===Qt.Key_Right
@@ -150,6 +150,11 @@ Item {
         } else if (e.text && e.text>=" " && query.length<48) filter(query+e.text)
     }
     function clickAt(x: real,y: real): void {
+        if (phase!==Interaction.PINNED && !locked) return
+        const hit=hub.hit(x-hx,y-hy)
+        if (hit===0) { cycle(1); return }
+        if (locked) { back(); return }
+        if (hit>0) { hubAction(hit); return }
         const number = G.displayedNumber(x-hx,y-hy,offset)
         if (number===null || !items.length || noMatch) { dismiss(); return }
         select(items[G.wrap(number,items.length)],number)
@@ -158,13 +163,9 @@ Item {
         anchors.fill: parent
         acceptedButtons: Qt.AllButtons
         onPressed: e => {
-            const hit = hub.hit(e.x-menu.hx,e.y-menu.hy)
-            if (menu.locked) menu.back()
-            else if (menu.phase === Interaction.PINNED) {
-                if (e.button!==Qt.LeftButton) menu.dismiss()
-                else if (hit>=0) menu.hubAction(hit)
-                else menu.clickAt(e.x,e.y)
-            }
+            if (e.button===Qt.LeftButton) menu.clickAt(e.x,e.y)
+            else if (menu.locked) menu.back()
+            else if (menu.phase===Interaction.PINNED) menu.dismiss()
         }
         onWheel: e => {
             if (menu.locked) { menu.back(); return }
@@ -173,12 +174,6 @@ Item {
             menu.target += G.delta(e)
             settle.restart()
         }
-    }
-    Rectangle {
-        width: 444; height: 444; radius: 222
-        x: menu.hx-222; y: menu.hy-222
-        color: Qt.alpha(menu.theme.bg,.85)
-        border.color: Qt.alpha(menu.theme.fg,.12)
     }
     Repeater {
         model: 11
@@ -220,13 +215,12 @@ Item {
         phase: menu.phase
         pointer: Qt.point(menu.dx,menu.dy)
         hovered: menu.current
-        contextName: menu.contextName
-        primaryTitle: menu.primaryTitle
+        section: menu.section
+        sectionIndex: menu.sections.indexOf(menu.section)
     }
     Rectangle {
         z: 3
-        visible: !menu.locked && (!!menu.current || menu.searching || coreFocus)
-        readonly property bool coreFocus: menu.armed && hub.activeButton===0 && !menu.searching
+        visible: !menu.locked && (!!menu.current || menu.searching)
         width: 190
         height: menu.searching ? 69 : 49
         radius: 12
@@ -237,7 +231,7 @@ Item {
         Column {
             anchors.centerIn: parent
             Repeater {
-                model: [menu.current?.title ?? (menu.searching ? (menu.query ? "No matches" : "Search") : menu.primaryTitle), menu.current?.hint || ""].concat(menu.searching ? ["/ "+menu.query] : [])
+                model: [menu.current?.title ?? (menu.query ? "No matches" : "Search"), menu.current?.hint || ""].concat(menu.searching ? ["/ "+menu.query] : [])
                 Text {
                     required property int index
                     required property string modelData
@@ -250,43 +244,6 @@ Item {
                     font.bold: index===0
                     font.letterSpacing: index===0 ? .6 : .15
                     font.pixelSize: index===0 ? 14 : 12
-                }
-            }
-        }
-    }
-    Rectangle {
-        id: bar
-        z: 4
-        visible: menu.phase===Interaction.PINNED
-        width: 216; height: 36; radius: 15
-        x: menu.hx-width/2
-        y: menu.hy+190
-        color: menu.theme.glass
-        border.color: menu.theme.line
-        Row {
-            anchors.centerIn: parent
-            Repeater {
-                model: menu.sections
-                Rectangle {
-                    id: tab
-                    required property string modelData
-                    readonly property bool selected: menu.section===modelData
-                    width: 70; height: 30; radius: 12
-                    color: selected ? Qt.tint(menu.theme.bg,Qt.alpha(menu.theme.fg,.20)) : Qt.alpha(menu.theme.fg,tabMouse.containsMouse ? .08 : 0)
-                    Text {
-                        anchors.centerIn: parent
-                        color: menu.theme.fg
-                        opacity: tab.selected ? 1 : .78
-                        text: tab.modelData
-                        font.pixelSize: 13
-                        font.weight: tab.selected ? Font.DemiBold : Font.Normal
-                    }
-                    MouseArea {
-                        id: tabMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onClicked: menu.change(tab.modelData)
-                    }
                 }
             }
         }

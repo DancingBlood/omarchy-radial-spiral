@@ -164,8 +164,6 @@ ShellRoot {
                 items: root.catalog
                 section: contextEngine.section
                 onSwitchSection: value => contextEngine.section=value
-                contextName: contextEngine.contextName
-                primaryTitle: items[0]?.title || ""
                 hx: overlay.hx/scale
                 hy: overlay.hy/scale
                 phase: overlay.opened ? root.phase : Interaction.CLOSED
@@ -179,8 +177,7 @@ ShellRoot {
                     else contextEngine.run(entry.id)
                 }
                 onHubAction: i => {
-                    if (i===0) menu.select(menu.items[0])
-                    else if (i===3) menu.select(contextEngine.extras[0],null,Qt.point(menu.hx,menu.hy+56))
+                    if (i===3) menu.select(contextEngine.extras[0],null,Qt.point(menu.hx,menu.hy+56))
                     else { root.closeMenu(); contextEngine.run(["","ask","launcher","","clipboard"][i]) }
                 }
                 onLock: locked => root.phase = locked ? Interaction.BRANCH_LOCKED : Interaction.PINNED

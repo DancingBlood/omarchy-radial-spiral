@@ -3,12 +3,14 @@ import { readFileSync } from "node:fs"
 import vm from "node:vm"
 const api = vm.runInNewContext(readFileSync(new URL("../Geometry.js", import.meta.url), "utf8")
     + "\n;({sector,angle,radius,wrap,delta})")
+assert.equal(api.radius(0),196)
 for (let i=0;i<8;i++) {
     for (const f of [-.499,0,.499]) {
         const a = api.angle(i+f)
         assert.equal(api.sector(Math.cos(a),Math.sin(a)),i)
     }
     assert(api.radius(i)>api.radius(i+1))
+    assert(api.radius(i)-29*(1-.30*i/7)*1.08>82)
 }
 assert.equal(api.wrap(0,0),-1)
 assert.equal(api.wrap(-1,8),7)

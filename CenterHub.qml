@@ -7,8 +7,8 @@ Item {
     required property ThemeManager theme
     required property int phase
     required property var hovered
-    required property string contextName
-    required property string primaryTitle
+    required property string section
+    required property int sectionIndex
     required property point pointer
     width: 164
     height: 164
@@ -90,10 +90,11 @@ Item {
         Column {
             anchors.centerIn: parent
             spacing: 2
+            readonly property bool modeLabel: !hub.pulling && (hub.activeButton===0 || (hub.activeButton<0 && (!hub.hovered || hub.locked)))
             onTitleChanged: reveal.restart()
-            readonly property string title: hub.pulling ? "CANCEL" : hub.locked ? "BACK"
+            readonly property string title: hub.pulling ? "CANCEL" : modeLabel ? hub.section
                 : hub.activeButton > 0 ? hub.buttons[hub.activeButton-1].label
-                : hub.hovered?.title ?? hub.contextName.toUpperCase()
+                : hub.hovered?.title ?? hub.section
             NumberAnimation on scale {
                 id: reveal
                 from: .85
@@ -104,7 +105,7 @@ Item {
             Text {
                 width: 54
                 text: hub.compact(parent.title)
-                font.pixelSize: 10
+                font.pixelSize: parent.modeLabel ? 13 : 10
                 font.weight: Font.DemiBold
                 color: hub.theme.fg
                 textFormat: Text.PlainText
@@ -115,9 +116,9 @@ Item {
             }
             Text {
                 width: 54
-                visible: !hub.pulling
-                text: hub.locked ? "ESC" : hub.activeButton > 0 ? "Key " + hub.activeButton
-                    : hub.compact(hub.hovered?.hint ?? hub.primaryTitle)
+                visible: !hub.pulling && !parent.modeLabel
+                text: hub.activeButton > 0 ? "Key " + hub.activeButton
+                    : hub.compact(hub.hovered?.hint ?? "")
                 font.pixelSize: 10
                 color: hub.theme.fg
                 opacity: .84
@@ -126,6 +127,20 @@ Item {
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 8
                 elide: Text.ElideRight
+            }
+            Row {
+                visible: parent.modeLabel
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 4
+                Repeater {
+                    model: 3
+                    Rectangle {
+                        required property int index
+                        width: 4; height: 4; radius: 2
+                        color: hub.theme.fg
+                        opacity: index===hub.sectionIndex ? 1 : .3
+                    }
+                }
             }
         }
     }

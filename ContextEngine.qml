@@ -5,6 +5,51 @@ import Quickshell.Hyprland
 
 Item {
     id: engine
+    property string section: "Apps"
+    property bool terminalInput: false
+    function option(id,title,hint,glyph) {
+        return {id,title,hint,glyph:glyph || id}
+    }
+    readonly property var history: option("clipboard","Clipboard History","Choose a recent item","paste")
+    readonly property var folderActions: [
+        option("files","Open Folder",cwd || "Current folder"),
+        option("createFolder","New Folder","Choose a name","newFolder"),
+        option("createFile","New Text File","Create an empty document","rename"),
+        option("copy","Copy Folder Path",cwd || "Current folder","copy"),
+        option("details","Properties","Folder size and permissions","preview"),
+        option("downloads","Downloads","Open in Files","files"),
+        option("home","Home","Open in Files","files"),
+        terminal
+    ]
+    readonly property var folioMore: [
+        option("duplicate","Duplicate","Ctrl+Shift+D","copy"),
+        option("filePath","Copy as Path","Ctrl+Shift+C","url"),
+        option("sort","Sort By","Cycle sort order","sort"),
+        option("all","Select All","Ctrl+A","all"),
+        option("trash","Move to Trash…","Confirm first","trash"),
+        option("createFile","New Text File","Create here","rename"),
+        option("details","Folder Properties","Permissions and size","preview")
+    ]
+    readonly property var editing: {
+        if (!originalWindow) return [history,capture,option("url","Copy Clean URL","Remove tracking keys"),option("ask","Ask Agent","Review clipboard","agent"),...folderActions]
+        if (terminalInput) return [option("termCopy","Copy","Ctrl+Shift+C","copy"),option("termPaste","Paste","Ctrl+Shift+V","paste"),history,...actions,...extras]
+        if (contextName==="Files") return [actions[1],actions[2],actions[6],history,...folioMore]
+        const base = [
+            option("editCopy","Copy","Ctrl+C","copy"),option("paste","Paste","Ctrl+V"),
+            option("cut","Cut","Ctrl+X"),option("all","Select All","Ctrl+A"),
+            option("undo","Undo","Ctrl+Z"),option("redo","Redo","Ctrl+Shift+Z"),
+            option("find","Find","Ctrl+F"),history,
+            option("plainPaste","Paste as Plain Text","Ctrl+Shift+V","paste"),
+            option("native","App Menu","Shift+F10 · where supported","more")
+        ]
+        if (contextName==="Browser") base.push(option("back","Back","Alt+Left","undo"),option("forward","Forward","Alt+Right","redo"),option("reload","Refresh","Ctrl+R","reload"),option("save","Save Page","Ctrl+S","save"))
+        return base.concat(actions,extras)
+    }
+    function catalog(applications) {
+        if (section==="Edit") return editing
+        if (section==="Files") return contextName==="Files" ? actions.concat(folioMore) : folderActions
+        return actions.concat(applications,extras)
+    }
     readonly property var activeWindow: Hyprland.activeToplevel?.lastIpcObject
         ?? Hyprland.toplevels.values.find(w=>w.lastIpcObject?.focusHistoryID===0)?.lastIpcObject ?? null
     Component.onCompleted: Hyprland.refreshToplevels()
@@ -87,17 +132,20 @@ Item {
             }
         }
     }
-    function inspect(desktop: bool): void {
+    function inspect(desktop, address="",pid=0,appClass="") {
         generation++
         pending = ""
         cwd = home
-        const win = desktop ? null : activeWindow
+        const cached = address ? Hyprland.toplevels.values.find(w=>w.lastIpcObject?.address===address)?.lastIpcObject : activeWindow
+        const win = desktop ? null : pid ? {address,pid,"class":appClass,title:cached?.pid===pid ? cached.title : ""} : cached
         originalWindow = win?.address || ""
         originalPid = win?.pid || 0
         const app = (win?.["class"] || "").toLowerCase()
-        const term = /ghostty|foot|alacritty|kitty/.test(app)
+        const term = /ghostty|foot|alacritty|kitty|^org\.omarchy\.(agent|codex)$/.test(app)
         contextName = app==="folio" ? "Files" : /(^|[.\-])(nvim|neovim|code|zed|helix|plain|cursor|codium)([.\-]|$)/.test(app) || (term && /\b(nvim|neovim|helix)\b/i.test(win.title)) ? "Editor" :
             term ? "Terminal" : /chromium|firefox|brave|chrome/.test(app) ? "Browser" : app ? "Window" : "Desktop"
+        terminalInput=term
+        section = !address || desktop ? "Apps" : contextName==="Files" ? "Files" : "Edit"
         browser = app
         if (contextName==="Browser")
             probe.createObject(engine,{serial:generation,kind:"types",command:["sh","-c","wl-paste -p --list-types; wl-paste --list-types"],running:true})
@@ -107,11 +155,11 @@ Item {
         }
     }
     function run(id: string): void {
-        if (contextName==="Files" && ["fileCopy","paste","cut","rename","preview","openWith","newFolder"].includes(id)) {
-            Quickshell.execDetached([Quickshell.shellDir+"/folio.sh",originalWindow,String(originalPid),id])
+        if (["fileCopy","paste","cut","rename","preview","openWith","newFolder","duplicate","sort","trash","filePath","editCopy","all","undo","redo","find","native","plainPaste","termCopy","termPaste","save","back","forward","reload"].includes(id)) {
+            Quickshell.execDetached([Quickshell.shellDir+"/folio.sh",originalWindow,String(originalPid),id,contextName])
             return
         }
-        if (!cwd && (id.startsWith("run-") || ["terminal","git","diff","agent","ask","copy","files"].includes(id))) {
+        if (!cwd && (id.startsWith("run-") || ["terminal","git","diff","agent","ask","copy","files","createFolder","createFile","details"].includes(id))) {
             if (cwd===null) {
                 Quickshell.execDetached(["notify-send","Directory unavailable","Reopen the menu to retry"])
                 return
@@ -121,6 +169,10 @@ Item {
         }
         const shell = ["omarchy-launch-terminal","--dir="+cwd]
         const commands = {
+            home:["folio",home],downloads:["folio",home+"/Downloads"],
+            createFolder:[Quickshell.shellDir+"/folder.sh",id,cwd],
+            createFile:[Quickshell.shellDir+"/folder.sh",id,cwd],
+            details:[Quickshell.shellDir+"/folder.sh",id,cwd],
             terminal:shell,git:shell.concat(["-e","lazygit"]),diff:shell.concat(["-e","git","diff"]),
             agent:shell.concat(["-e",agent]), ask:shell.concat(["-e",Quickshell.shellDir+"/selection.sh",agent]),
             copy:["wl-copy","--",cwd],files:["xdg-open",cwd],capture:["omarchy-capture-screenshot","region"],

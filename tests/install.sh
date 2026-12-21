@@ -9,6 +9,7 @@ for file in bindings autostart; do echo '-- untouched' >"$HOME/.config/hypr/$fil
 ./install.sh --thumb
 ./install.sh --thumb
 [[ $(grep -c 'Open radial' "$HOME/.config/hypr/bindings.lua") == 2 ]]
+[[ $(grep -c "radial.lua" "$HOME/.config/hypr/bindings.lua") == 1 ]]
 ./uninstall.sh
 for file in bindings autostart; do
   [[ $(cat "$HOME/.config/hypr/$file.lua") == '-- untouched' ]]

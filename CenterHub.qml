@@ -37,11 +37,11 @@ Item {
         return -1
     }
 
-    Iris {
-        theme: hub.theme
-        running: hub.phase!==Interaction.CLOSED
-        engaged: !!hub.hovered
-        bearing: Math.atan2(hub.pointer.y,hub.pointer.x)*180/Math.PI
+    Rectangle {
+        anchors.fill: parent
+        radius: 82
+        color: Qt.tint(hub.theme.glass,Qt.alpha(hub.theme.fg,.04))
+        border.color: hub.theme.line
     }
 
     Repeater {
@@ -56,8 +56,8 @@ Item {
             width: 42
             height: 42
             radius: 21
-            color: highlighted ? Qt.tint(hub.theme.bg,Qt.alpha(hub.theme.ion,.32)) : Qt.tint(hub.theme.bg,Qt.alpha(hub.theme.field,.16))
-            border.color: highlighted ? hub.theme.ion : Qt.alpha(hub.theme.ion,.36)
+            color: Qt.alpha(hub.theme.fg,highlighted ? .22 : .065)
+            border.color: Qt.alpha(hub.theme.fg,.055)
             scale: highlighted ? 1.09 : 1
             opacity: hub.pulling ? .36 : 1
             Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
@@ -67,7 +67,7 @@ Item {
                 height: 20
                 anchors.centerIn: parent
                 ShapePath {
-                    strokeColor: button.highlighted ? hub.theme.fg : hub.theme.ion
+                    strokeColor: hub.theme.fg
                     strokeWidth: 1.65
                     capStyle: ShapePath.RoundCap
                     joinStyle: ShapePath.RoundJoin
@@ -83,8 +83,8 @@ Item {
         width: 62
         height: width
         radius: 31
-        color: Qt.tint(hub.theme.bg, Qt.alpha(hub.theme.accent, hub.activeButton === 0 ? .22 : .09))
-        border.color: hub.hovered ? hub.theme.signalColor : hub.theme.ion
+        color: Qt.tint(hub.theme.bg, Qt.alpha(hub.theme.fg, hub.activeButton === 0 ? .16 : .09))
+        border.color: Qt.alpha(hub.theme.fg,.18)
         Behavior on color { ColorAnimation { duration: 110 } }
 
         Column {

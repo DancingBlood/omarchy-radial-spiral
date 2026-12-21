@@ -8,6 +8,15 @@ Shape {
     width: 24
     height: 24
     readonly property var paths: ({
+        all:"M3 9 V3 H9 M15 3 H21 V9 M21 15 V21 H15 M9 21 H3 V15 M8 8 H16 V16 H8 Z",
+        undo:"M9 5 L3 11 L9 17 M3 11 H15 Q21 11 21 19",
+        redo:"M15 5 L21 11 L15 17 M21 11 H9 Q3 11 3 19",
+        find:"M10 3 A7 7 0 1 0 10.01 3 M15 15 L21 21",
+        more:"M4 11 H6 V13 H4 Z M11 11 H13 V13 H11 Z M18 11 H20 V13 H18 Z",
+        reload:"M20 9 A8 8 0 1 0 20 15 M20 4 V9 H15",
+        save:"M4 3 H17 L21 7 V21 H4 Z M8 3 V10 H16 V3 M8 21 V15 H17 V21",
+        trash:"M3 6 H21 M9 6 V3 H15 V6 M6 6 L7 21 H17 L18 6 M10 10 V17 M14 10 V17",
+        sort:"M4 6 H20 M4 12 H16 M4 18 H12",
         terminal:"M3 4 H21 V20 H3 Z M7 9 L10 12 L7 15 M13 15 H17",
         capture:"M3 9 V4 H8 M16 4 H21 V9 M21 15 V20 H16 M8 20 H3 V15 M12 8 A4 4 0 1 1 11.99 8",
         themes:"M12 2 L21 8 L18 19 L6 19 L3 8 Z M3 8 L12 12 L21 8 M12 12 V22 M12 2 V7",

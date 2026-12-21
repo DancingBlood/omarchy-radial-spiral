@@ -47,6 +47,7 @@ append "$bindings" 'o.bind_hold("SUPER + ALT + mouse:273", "Open radial", "qs -c
 if $thumb; then
   append "$bindings" 'o.bind_hold("mouse:276", "Open radial", "qs -c omarchy-radial ipc call radial open fastpull", "Release radial", "qs -c omarchy-radial ipc call radial release")'
 fi
+append "$bindings" 'dofile(os.getenv("HOME") .. "/.config/quickshell/omarchy-radial/radial.lua")'
 append "$start" 'o.launch_on_start("qs -c omarchy-radial -d -n")'
 hyprctl reload
 qs -c omarchy-radial ipc show >/dev/null 2>&1 || qs -c omarchy-radial -d -n

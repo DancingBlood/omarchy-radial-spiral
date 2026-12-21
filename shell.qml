@@ -12,7 +12,7 @@ ShellRoot {
     property point pointer
     property double started
     property var request: null
-    readonly property var catalog: contextEngine.actions.concat(apps.entries,contextEngine.extras)
+    readonly property var catalog: contextEngine.catalog(apps.entries)
     property var activeMenu: null
     Timer { id: warmup; interval: 450; running: true }
     ThemeManager { id: paletteManager }
@@ -94,6 +94,17 @@ ShellRoot {
     IpcHandler {
         target: "radial"
         function open(mode: string): void {
+            const click=/^click:(-?\d+):(-?\d+):(desktop|0x[0-9a-f]+)(?::(\d+):([a-z0-9_.-]*))?$/i.exec(mode)
+            if (click) {
+                if (root.phase!==Interaction.CLOSED) { root.closeMenu(); return }
+                const x=Number(click[1]), y=Number(click[2])
+                const output=Quickshell.screens.find(m=>x>=m.x && y>=m.y && x<m.x+m.width && y<m.y+m.height)
+                if (!output) return
+                root.begin(true)
+                contextEngine.inspect(click[3]==="desktop",click[3],Number(click[4]),click[5])
+                root.place(output,x-output.x,y-output.y)
+                return
+            }
             root.begin(mode === "fastpull")
             contextEngine.inspect(false)
             root.request = lookup.createObject(root)
@@ -141,16 +152,6 @@ ShellRoot {
             WlrLayershell.keyboardFocus: opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             readonly property real hx: width<470 ? width/2 : Math.max(235,Math.min(width-235,root.origin.x))
             readonly property real hy: height<470 ? height/2 : Math.max(235,Math.min(height-235,root.origin.y))
-            Rectangle {
-                visible: overlay.opened
-                x: root.origin.x
-                y: root.origin.y
-                width: Math.hypot(overlay.hx-x,overlay.hy-y)
-                height: 1
-                transformOrigin: Item.Left
-                rotation: Math.atan2(overlay.hy-y,overlay.hx-x)*180/Math.PI
-                color: paletteManager.line
-            }
             SpiralMenu {
                 id: menu
                 visible: overlay.opened || warmup.running
@@ -161,7 +162,8 @@ ShellRoot {
                 height: overlay.height/scale
                 theme: paletteManager
                 items: root.catalog
-                contextCount: contextEngine.actions.length
+                section: contextEngine.section
+                onSwitchSection: value => contextEngine.section=value
                 contextName: contextEngine.contextName
                 primaryTitle: items[0]?.title || ""
                 hx: overlay.hx/scale

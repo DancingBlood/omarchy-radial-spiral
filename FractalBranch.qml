@@ -38,23 +38,16 @@ Item {
             y: modelData.y
             width: Branch.cardWidth
             height: Branch.cardHeight
-            radius: 12
+            radius: 15
             NumberAnimation on opacity { from: .3; to: 1; duration: 135; easing.type: Easing.OutCubic }
             Behavior on color { ColorAnimation { duration: 95 } }
-            Rectangle {
-                anchors.left: parent.left; anchors.leftMargin: 8
-                anchors.verticalCenter: parent.verticalCenter
-                width: 3; height: card.active ? 25 : 8; radius: 1.5
-                color: card.active ? fan.theme.signalColor : fan.theme.ion
-                Behavior on height { NumberAnimation { duration: 115 } }
-            }
-            color: active ? Qt.tint(fan.theme.glass, Qt.alpha(fan.theme.accent, .2)) : fan.theme.glass
-            border.color: active ? fan.theme.signalColor : Qt.alpha(fan.theme.ion,.48)
+            color: active ? Qt.tint(fan.theme.glass, Qt.alpha(fan.theme.fg, .12)) : fan.theme.glass
+            border.color: active ? fan.theme.fg : fan.theme.line
             HoverHandler { onHoveredChanged: if (hovered) fan.highlight(card.index) }
             MouseArea { anchors.fill: parent; onClicked: fan.choose(card.index) }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
-                x: 18
+                x: 13
                 width: parent.width - 28
                 spacing: 2
                 Text {

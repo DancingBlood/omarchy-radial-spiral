@@ -9,7 +9,15 @@ Item {
     id: menu
     required property var theme
     required property var items
-    required property int contextCount
+    required property string section
+    signal switchSection(string value)
+    readonly property var sections: ["Apps","Files","Edit"]
+    readonly property bool overSwitch: pointer.x>=bar.x && pointer.x<=bar.x+bar.width && pointer.y>=bar.y && pointer.y<=bar.y+bar.height
+    function change(value: string): void {
+        if (locked) back()
+        reset()
+        switchSection(value)
+    }
     required property int phase
     required property point pointer
     required property point origin
@@ -41,7 +49,7 @@ Item {
 
     readonly property var highlighted: phase===Interaction.FAST_PULL
         ? (aim<0 ? null : aim)
-        : keyboard>=0 ? Math.round(target) : armed ? G.displayedNumber(dx,dy,offset) : null
+        : overSwitch ? null : keyboard>=0 ? Math.round(target) : armed ? G.displayedNumber(dx,dy,offset) : null
     readonly property int index: highlighted===null || noMatch ? -1 : G.wrap(highlighted,items.length)
     readonly property bool noMatch: query.length>0 && keyboard<0
     readonly property var current: items[index] ?? null
@@ -49,6 +57,7 @@ Item {
     onDisplacedChanged: if (displaced && phase!==Interaction.CLOSED) armed=true
     onPointerChanged: {
         if (phase===Interaction.CLOSED) return
+        if (phase===Interaction.PINNED && Math.hypot(pointer.x-origin.x,pointer.y-origin.y)*scale>22) armed=true
         if (!searching && !locked) keyboard=-1
     }
     Timer {
@@ -120,6 +129,10 @@ Item {
             return
         }
         if (phase === Interaction.FAST_PULL) return
+        if (e.key===Qt.Key_Tab || e.key===Qt.Key_Backtab) {
+            change(sections[G.wrap(sections.indexOf(section)+(e.key===Qt.Key_Tab ? 1 : -1),sections.length)])
+            return
+        }
         const enter = e.key===Qt.Key_Return || e.key===Qt.Key_Enter || e.key===Qt.Key_Right
         const step = e.key===Qt.Key_Up || e.key===Qt.Key_Left ? -1 : e.key===Qt.Key_Down ? 1 : 0
         if (locked) {
@@ -161,12 +174,11 @@ Item {
             settle.restart()
         }
     }
-    Orbit {
-        x: menu.hx-width/2
-        y: menu.hy-height/2
-        theme: menu.theme
-        opacity: menu.locked ? .55 : 1
-        Behavior on opacity { NumberAnimation { duration: 120 } }
+    Rectangle {
+        width: 444; height: 444; radius: 222
+        x: menu.hx-222; y: menu.hy-222
+        color: Qt.alpha(menu.theme.bg,.85)
+        border.color: Qt.alpha(menu.theme.fg,.12)
     }
     Repeater {
         model: 11
@@ -179,32 +191,24 @@ Item {
             readonly property bool active: menu.index>=0 && number===menu.highlighted && !menu.locked
             readonly property real tail: Math.max(0,(u-7)/2)
             readonly property real exitAmount: Math.max(0,-u)
-            readonly property real blurSize: tail ? 2+8*tail : 14*exitAmount
-            property real lift: active ? 1.15 : 1
-            Behavior on lift { SpringAnimation { spring: 4; damping: .32 } }
+            readonly property real blurSize: tail ? 12*tail : 8*exitAmount
+            property real lift: active ? 1.08 : 1
+            Behavior on lift { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
             width: 58
             height: width
             x: menu.hx+G.radius(u)*Math.cos(G.angle(u))-29
             y: menu.hy+G.radius(u)*Math.sin(G.angle(u))-29
             visible: !!entry && (!menu.locked || (u>=0 && u<=7)) && u>=-1 && u<=9
-            opacity: menu.locked ? .32 : active ? 1 : tail ? .65*(1-tail) : u<0 ? 1-exitAmount : 1-.17*u/7
-            scale: lift*(tail ? .62-.32*tail : u<0 ? 1+.18*exitAmount : 1-.38*u/7)
+            opacity: menu.locked ? .26 : active ? 1 : tail ? Math.max(0,1-2*tail) : u<0 ? 1-exitAmount : 1
+            scale: lift*(tail ? .7-.4*tail : u<0 ? 1+.18*exitAmount : 1-.30*u/7)
             z: active ? 2 : 1
             layer.enabled: blurSize>0 && visible
             layer.effect: MultiEffect { blurEnabled: true; blurMax: 16; blur: badge.blurSize/16 }
-            Rectangle {
-                visible: G.wrap(badge.number,menu.items.length)===menu.contextCount
-                x: 26; y: -9; width: 6; height: 6; radius: 3
-                color: menu.theme.accent
-                layer.enabled: visible
-                layer.effect: MultiEffect { shadowEnabled: true; shadowColor: menu.theme.accent; shadowBlur: .7 }
-            }
             Lens {
                 anchors.fill: parent
                 theme: menu.theme
                 entry: badge.entry
                 active: badge.active
-                focal: Math.abs(badge.u)<.2
             }
         }
     }
@@ -223,21 +227,13 @@ Item {
         z: 3
         visible: !menu.locked && (!!menu.current || menu.searching || coreFocus)
         readonly property bool coreFocus: menu.armed && hub.activeButton===0 && !menu.searching
-        readonly property real u: menu.highlighted===null ? 0 : menu.highlighted-menu.offset
-        width: 200
+        width: 190
         height: menu.searching ? 69 : 49
         radius: 12
-        x: Math.max(16,Math.min(menu.width-width-16,menu.hx+(coreFocus ? 0 : G.radius(u)*Math.cos(G.angle(u)))-width/2))
-        readonly property real labelY: menu.hy+(coreFocus ? -48 : G.radius(u)*Math.sin(G.angle(u)))
-        y: Math.max(16,Math.min(menu.height-height-16,(labelY<=menu.hy && labelY-height-44>=16) || labelY+height+60>menu.height ? labelY-height-44 : labelY+44))
-        color: Qt.tint(menu.theme.glass,Qt.alpha(menu.theme.field,.12))
-        border.color: Qt.alpha(menu.theme.signalColor,.85)
-        Rectangle {
-            anchors.left: parent.left; anchors.leftMargin: 9
-            anchors.verticalCenter: parent.verticalCenter
-            width: 3; height: 16; radius: 1.5
-            color: menu.theme.signalColor
-        }
+        x: menu.hx-width/2
+        y: Math.max(6,menu.hy-174-height)
+        color: menu.theme.glass
+        border.color: menu.theme.line
         Column {
             anchors.centerIn: parent
             Repeater {
@@ -254,6 +250,43 @@ Item {
                     font.bold: index===0
                     font.letterSpacing: index===0 ? .6 : .15
                     font.pixelSize: index===0 ? 14 : 12
+                }
+            }
+        }
+    }
+    Rectangle {
+        id: bar
+        z: 4
+        visible: menu.phase===Interaction.PINNED
+        width: 216; height: 36; radius: 15
+        x: menu.hx-width/2
+        y: menu.hy+190
+        color: menu.theme.glass
+        border.color: menu.theme.line
+        Row {
+            anchors.centerIn: parent
+            Repeater {
+                model: menu.sections
+                Rectangle {
+                    id: tab
+                    required property string modelData
+                    readonly property bool selected: menu.section===modelData
+                    width: 70; height: 30; radius: 12
+                    color: selected ? Qt.tint(menu.theme.bg,Qt.alpha(menu.theme.fg,.20)) : Qt.alpha(menu.theme.fg,tabMouse.containsMouse ? .08 : 0)
+                    Text {
+                        anchors.centerIn: parent
+                        color: menu.theme.fg
+                        opacity: tab.selected ? 1 : .78
+                        text: tab.modelData
+                        font.pixelSize: 13
+                        font.weight: tab.selected ? Font.DemiBold : Font.Normal
+                    }
+                    MouseArea {
+                        id: tabMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: menu.change(tab.modelData)
+                    }
                 }
             }
         }

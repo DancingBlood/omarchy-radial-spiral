@@ -16,7 +16,8 @@ ShellRoot {
         pointer: origin
         contextName: "Desktop"
         primaryTitle: "Terminal"
-        contextCount: 1
+        section: "Apps"
+        onSwitchSection: value => section=value
         items: ["Terminal","Kitty","Browser","Files","Editor","A","B","C","D","E","F","Zebra"].map(t=>({title:t,hint:"Launch",icon:"folder"}))
         property string launched: ""
         onActivate: entry => launched=entry.title
@@ -29,6 +30,28 @@ ShellRoot {
         running: true
         interval: 30
         onTriggered: {
+            menu.key({key:Qt.Key_Tab,text:""})
+            check(menu.section==="Files","switch to Files")
+            menu.key({key:Qt.Key_Tab,text:""})
+            check(menu.section==="Edit","switch to Edit")
+            menu.key({key:Qt.Key_Backtab,text:""})
+            check(menu.section==="Files","reverse switch")
+            menu.pointer=Qt.point(450,550)
+            menu.change("Edit")
+            menu.pointer=Qt.point(627,248)
+            check(menu.current?.title==="Terminal","hover after switching sections")
+            menu.pointer=menu.origin
+            menu.reset()
+            engine.inspect(false,"0x1234",876543,"testapp")
+            check(engine.section==="Edit" && engine.originalPid===876543 && engine.catalog([])[0].id==="editCopy","new window before IPC refresh")
+            engine.section="Edit"
+            engine.originalWindow="0xabc"
+            check(engine.catalog([])[0].id==="editCopy","generic Copy")
+            engine.terminalInput=true
+            check(engine.catalog([])[0].id==="termCopy","terminal copy")
+            engine.terminalInput=false
+            engine.section="Files"
+            check(engine.catalog([])[1].id==="createFolder","folder tools")
             engine.contextName="Files"
             check(engine.actions.length===8 && engine.actions[1].id==="fileCopy","Files compass")
             check(engine.actions[5].id==="newFolder","folder command")

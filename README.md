@@ -2,7 +2,7 @@
 
 ![Desktop spiral with the terminal selected](docs/desktop.png)
 
-Right-click the wallpaper for a spiral launcher. Hold **Super + Alt + right-click** over an app to aim at one of eight actions. A quick click leaves the menu open. Ordinary right-clicks inside applications keep their native menus, including app-specific editing and file commands. Super + right-click keeps Omarchy's window resize binding.
+**Right-click** on the desktop or over an app on any monitor. Use **Shift + right-click** to bypass the radial and send the modified click directly to the app. Some apps treat Shift differently. **Super + right-click** still resizes windows. **Super + Alt + right-click** opens the app launcher with context actions.
 
 ## Install
 
@@ -23,6 +23,7 @@ For an upgrade from the initial release, `./install.sh --adopt` marks the exact 
 | Flick and release | Run the aimed action or open its branch |
 | Hold and release in the hub | Cancel |
 | Quick right-click without moving | Pin the menu |
+| Apps, Files, Edit or Tab / Shift+Tab | Switch menus without losing the original target |
 | Wheel or trackpad | Scroll, then settle to the closest slot |
 | Hover a three-dot icon | Open its branch after 140 ms |
 | Left-click an icon or card | Select it |
@@ -38,7 +39,13 @@ The first character reserves j, k and digits 1–4 for shortcuts. Press `/` firs
 
 ## Context actions
 
-In Folio, select a file and use **Super + Alt + right-click**. The first eight slots are Preview, Copy, Paste, Rename, Open With, New Folder, Cut and Terminal. Preview opens Folio’s details view. Open With brings up Folio’s own action menu. Paste and Cut use the native clipboard. The radial checks the captured window address, process ID, class and focus before sending shortcuts. Selection is evaluated by Folio at dispatch. A plain right-click still belongs to the app.
+**Apps** opens by default on the wallpaper. It combines context actions with recent apps. **Edit** opens over most windows. It offers Copy, Paste, Cut, Select All, Undo, Redo, Find, clipboard history, plain-text paste and the app menu. Browser actions include Back, Forward, Refresh and Save Page. These commands use conventional shortcuts. Availability depends on the app and its focused control. Terminals use Ctrl+Shift+C and Ctrl+Shift+V.
+
+**Files** opens by default in Folio. Select the item first. The radial acts on the current selection, even if the pointer is over a different file. It offers Preview, Copy, Paste, Rename, Open With, New Folder, Cut and Terminal. Scroll for Duplicate, Copy as Path, Sort By, Select All, Move to Trash, New Text File and Folder Properties. Trash asks for confirmation. For a native menu at a specific item or link, use Shift + right-click.
+
+Outside Folio, Files works in the detected folder or Home. It can create a folder or text file, copy the path, show properties, open Home or Downloads and launch a terminal. Dialogs require Zenity. New items never overwrite existing files. The menu checks window address, process ID and focus before forwarding keyboard commands.
+
+![Edit actions](docs/edit.png)
 
 | Files | Display and power |
 | --- | --- |
@@ -52,7 +59,7 @@ Set `RADIAL_AGENT` in the daemon environment to choose an executable. The defaul
 
 ## Architecture
 
-One Quickshell daemon owns CLOSED, FAST_PULL, PINNED and BRANCH_LOCKED. Each output has a background input surface and a prewarmed transparent overlay. Closed overlays have an empty input region and no keyboard focus. Omarchy's bind_hold pairs press and release even when modifiers change. Cursor lookup uses the Hyprland request socket with a 350 ms timeout. Quickshell may log PeerClosedError when Hyprland closes a completed reply. The hub clamps in logical output coordinates while a tether marks the original click.
+One Quickshell daemon owns CLOSED, FAST_PULL, PINNED and BRANCH_LOCKED. Each output has a background input surface and a prewarmed transparent overlay. Closed overlays have an empty input region and no keyboard focus. Omarchy's bind_hold pairs press and release even when modifiers change. Bare right-click uses a compositor binding installed from `radial.lua` that captures the pointer and target at press time. Other triggers use the Hyprland request socket with a 350 ms timeout. Quickshell may log PeerClosedError when Hyprland closes a completed reply. The hub clamps in logical output coordinates.
 
 Geometry.js computes the golden spiral and invisible angular sectors. Branch.js positions cards, separates overlapping rectangles and constructs the convex pointer corridor. ThemeManager watches rendered JSON and colors.toml. AppModel reads DesktopEntries and stores the last 100 requested app launches in `~/.local/state/omarchy-radial/mru.json`. ContextEngine uses Hyprland's active window and asynchronous probes. No Python service runs.
 
@@ -71,7 +78,7 @@ bash tests/selection.sh
 bash tests/workflow.sh
 ```
 
-The Node tests exercise sector boundaries, wheel normalization and 900 branch layouts. The installer test uses a temporary home with stubbed compositor commands. For live verification, check a pinned menu and a held flick on each monitor, switch between light and dark themes, and launch an app twice to check promotion. Verify app-specific right-clicks separately.
+The Node tests exercise sector boundaries, wheel normalization and 900 branch layouts. The installer test uses a temporary home with stubbed compositor commands. For live verification, check a pinned menu and a held flick on each monitor, switch between light and dark themes, and launch an app twice to check promotion. Verify Shift + right-click separately. The global binding replaces plain right-click and right-button drag in applications, including games, while installed.
 
 Run `bash tests/timing.sh` for five visible test opens on the current monitor. Set `RADIAL_TEST_OUTPUT` to a monitor name and `RADIAL_TEST_SECONDS` to the desired duration per run for longer measurements. The isolated copy disables pointer and keyboard capture. Its frame counters cover the IPC handler through Qt frame swap. Command startup and physical display latency are outside this measurement. See [the specialist review](REVIEW.md) for results and limitations.
 

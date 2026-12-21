@@ -12,6 +12,7 @@ Item {
     property var cwd: home
     property string pending: ""
     property string originalWindow: ""
+    property int originalPid: 0
     property string browser: ""
     property int generation: 0
     property string selectionHint: "Review before sending"
@@ -26,12 +27,20 @@ Item {
     readonly property var terminal: action("New Terminal","Open a shell here","utilities-terminal","terminal")
     readonly property var capture: action("Screenshot Region","Select an area","camera-photo","capture")
     readonly property var themes: action("Theme Switcher","Choose an Omarchy theme","preferences-desktop-theme","themes")
-    readonly property var power: { return {title:"Display & Power",hint:"Lock or system menu",icon:"system-shutdown",children:[
+    readonly property var power: { return {glyph:"power",title:"Display & Power",hint:"Lock or system menu",icon:"system-shutdown",children:[
         action("Lock","Lock this session","system-lock-screen","lock"),
         action("Display","Monitor settings","video-display","display"),
         action("Power","Open system menu","system-shutdown","power")] } }
     readonly property var actions: {
         switch(contextName) {
+        case "Files": return [
+            action("Preview","Inspect selection · Space","preview","preview"),
+            action("Copy","Selected files · Ctrl+C","copy","fileCopy"),
+            action("Paste","Into this folder · Ctrl+V","paste","paste"),
+            action("Rename","Edit name · F2","rename","rename"),
+            action("Open With","Folio actions · Alt+Enter","openWith","openWith"),
+            action("New Folder","Create here · Ctrl+Shift+N","newFolder","newFolder"),
+            action("Cut","Selected files · Ctrl+X","cut","cut"),terminal]
         case "Terminal": return [
             action("Launch Agent","Run "+agent+" here","system-run","agent"),
             action("Lazygit Here","Git dashboard","git","git"),
@@ -47,13 +56,13 @@ Item {
         }
     }
     readonly property var extras: [
-        {title:"Window Layouts",hint:"Manage this window",icon:"view-grid",children:windowActions},
+        {glyph:"float",title:"Window Layouts",hint:"Manage this window",icon:"view-grid",children:windowActions},
         {title:"Agents",hint:"Choose a coding agent",icon:"system-run",children:["claude","hermes","opencode"].map(a=>action(a,"Open here","system-run","run-"+a))},
-        {title:"Quick Capture",hint:"Screen or region",icon:"camera-photo",children:[capture,action("Full Screen","Capture display","camera-photo","screen")]},
+        {glyph:"capture",title:"Quick Capture",hint:"Screen or region",icon:"camera-photo",children:[capture,action("Full Screen","Capture display","camera-photo","screen")]},
         action("Files","Browse this folder","folder","files"),
         action("Clipboard","Pick recent content","edit-paste","clipboard")
     ]
-    function action(title,hint,icon,id) { return {title,hint,icon,id} }
+    function action(title,hint,icon,id) { return {title,hint,icon,id,glyph:({ask:"agent",fileCopy:"copy",diff:"git",clipboard:"paste"})[id] || id} }
     Component {
         id: probe
         Process {
@@ -84,19 +93,24 @@ Item {
         cwd = home
         const win = desktop ? null : activeWindow
         originalWindow = win?.address || ""
+        originalPid = win?.pid || 0
         const app = (win?.["class"] || "").toLowerCase()
         const term = /ghostty|foot|alacritty|kitty/.test(app)
-        contextName = /(^|[.\-])(nvim|neovim|code|zed|helix)([.\-]|$)/.test(app) || (term && /\b(nvim|neovim|helix)\b/i.test(win.title)) ? "Editor" :
+        contextName = app==="folio" ? "Files" : /(^|[.\-])(nvim|neovim|code|zed|helix|plain|cursor|codium)([.\-]|$)/.test(app) || (term && /\b(nvim|neovim|helix)\b/i.test(win.title)) ? "Editor" :
             term ? "Terminal" : /chromium|firefox|brave|chrome/.test(app) ? "Browser" : app ? "Window" : "Desktop"
         browser = app
         if (contextName==="Browser")
             probe.createObject(engine,{serial:generation,kind:"types",command:["sh","-c","wl-paste -p --list-types; wl-paste --list-types"],running:true})
-        if ((term || contextName==="Editor") && win.pid) {
+        if ((term || contextName==="Editor" || contextName==="Files") && win.pid) {
             cwd = ""
-            probe.createObject(engine,{serial:generation,kind:"cwd",command:term ? ["omarchy-cmd-terminal-cwd",String(win.pid)] : ["readlink","/proc/"+win.pid+"/cwd"],running:true})
+            probe.createObject(engine,{serial:generation,kind:"cwd",command:[Quickshell.shellDir+"/directory.sh",term ? "shell" : "process",String(win.pid),contextName],running:true})
         }
     }
     function run(id: string): void {
+        if (contextName==="Files" && ["fileCopy","paste","cut","rename","preview","openWith","newFolder"].includes(id)) {
+            Quickshell.execDetached([Quickshell.shellDir+"/folio.sh",originalWindow,String(originalPid),id])
+            return
+        }
         if (!cwd && (id.startsWith("run-") || ["terminal","git","diff","agent","ask","copy","files"].includes(id))) {
             if (cwd===null) {
                 Quickshell.execDetached(["notify-send","Directory unavailable","Reopen the menu to retry"])
@@ -128,7 +142,7 @@ Item {
             const options = id==="fullscreen" ? ',mode="fullscreen"' : id==="float" ? ',action="toggle"' : ""
             Hyprland.dispatch("hl.dsp.window."+id+"({"+target+options+"})")
         } else if (id==="workspace") Hyprland.dispatch('hl.dsp.focus({workspace="m+1"})')
-        else if (id.startsWith("run-")) Quickshell.execDetached(shell.concat(["-e",id.slice(4)]))
-        else if (commands[id]) Quickshell.execDetached(commands[id])
+        else if (id.startsWith("run-")) Quickshell.execDetached([Quickshell.shellDir+"/launch.sh"].concat(shell).concat(["-e",id.slice(4)]))
+        else if (commands[id]) Quickshell.execDetached([Quickshell.shellDir+"/launch.sh"].concat(commands[id]))
     }
 }

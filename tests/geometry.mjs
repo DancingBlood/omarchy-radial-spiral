@@ -26,3 +26,15 @@ for (let tick=-100;tick<=100;tick++) {
         assert.equal(displayedNumber(r*Math.cos(a),r*Math.sin(a),offset),n+0)
     }
 }
+const badgeNumber=vm.runInNewContext(readFileSync(new URL("../Geometry.js",import.meta.url),"utf8")+"\n;badgeNumber")
+for(let i=-100;i<100;i++) {
+    const before=Array.from({length:11},(_,k)=>badgeNumber(k,i))
+    const after=before.map((_,k)=>badgeNumber(k,i+1))
+    assert.equal(before.filter((n,k)=>n!==after[k]).length,1)
+    assert.deepEqual(before.sort((a,b)=>a-b),Array.from({length:11},(_,k)=>i-1+k))
+}
+for (const direction of [-1,1]) {
+    let total=0
+    for(let tick=0;tick<65;tick++) total+=api.delta({pixelDelta:{y:direction},angleDelta:{y:0}})
+    assert(Math.abs(total+direction)<1e-9)
+}

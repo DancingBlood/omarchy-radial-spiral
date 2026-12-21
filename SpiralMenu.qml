@@ -161,12 +161,19 @@ Item {
             settle.restart()
         }
     }
+    Orbit {
+        x: menu.hx-width/2
+        y: menu.hy-height/2
+        theme: menu.theme
+        opacity: menu.locked ? .55 : 1
+        Behavior on opacity { NumberAnimation { duration: 120 } }
+    }
     Repeater {
         model: 11
         delegate: Item {
             id: badge
             required property int index
-            readonly property int number: Math.floor(menu.offset)+index-1
+            readonly property int number: G.badgeNumber(index,menu.offset)
             readonly property real u: number-menu.offset
             readonly property var entry: menu.items[G.wrap(number,menu.items.length)]
             readonly property bool active: menu.index>=0 && number===menu.highlighted && !menu.locked
@@ -179,8 +186,8 @@ Item {
             height: width
             x: menu.hx+G.radius(u)*Math.cos(G.angle(u))-29
             y: menu.hy+G.radius(u)*Math.sin(G.angle(u))-29
-            visible: !!entry && u>=-1 && u<=9
-            opacity: tail ? .65*(1-tail) : u<0 ? 1-exitAmount : 1-.35*u/7
+            visible: !!entry && (!menu.locked || (u>=0 && u<=7)) && u>=-1 && u<=9
+            opacity: menu.locked ? .32 : active ? 1 : tail ? .65*(1-tail) : u<0 ? 1-exitAmount : 1-.17*u/7
             scale: lift*(tail ? .62-.32*tail : u<0 ? 1+.18*exitAmount : 1-.38*u/7)
             z: active ? 2 : 1
             layer.enabled: blurSize>0 && visible
@@ -192,36 +199,12 @@ Item {
                 layer.enabled: visible
                 layer.effect: MultiEffect { shadowEnabled: true; shadowColor: menu.theme.accent; shadowBlur: .7 }
             }
-            Rectangle {
+            Lens {
                 anchors.fill: parent
-                radius: 29
-                color: menu.theme.glass
-                border.color: badge.active || Math.abs(badge.u)<.2 ? menu.theme.accent : menu.theme.line
-                border.width: badge.active ? 2 : 1
-                layer.enabled: badge.active
-                layer.effect: MultiEffect {
-                    shadowEnabled: true
-                    shadowColor: menu.theme.accent
-                    shadowBlur: .8
-                    shadowOpacity: .8
-                }
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 40; height: 40; radius: 20
-                    color: Qt.alpha(menu.theme.fg, .15)
-                }
-                IconImage {
-                    anchors.centerIn: parent
-                    implicitSize: 31
-                    source: Quickshell.iconPath(badge.entry?.icon || "application-x-executable","application-x-executable")
-                }
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: parent.bottom
-                    color: menu.theme.fg
-                    text: badge.entry?.children ? "•••" : ""
-                    font.pixelSize: 9
-                }
+                theme: menu.theme
+                entry: badge.entry
+                active: badge.active
+                focal: Math.abs(badge.u)<.2
             }
         }
     }
@@ -243,12 +226,18 @@ Item {
         readonly property real u: menu.highlighted===null ? 0 : menu.highlighted-menu.offset
         width: 200
         height: menu.searching ? 69 : 49
-        radius: 16
+        radius: 12
         x: Math.max(16,Math.min(menu.width-width-16,menu.hx+(coreFocus ? 0 : G.radius(u)*Math.cos(G.angle(u)))-width/2))
         readonly property real labelY: menu.hy+(coreFocus ? -48 : G.radius(u)*Math.sin(G.angle(u)))
-        y: Math.max(16,Math.min(menu.height-height-16,labelY-height-44>=16 ? labelY-height-44 : labelY+44))
-        color: menu.theme.glass
-        border.color: menu.theme.line
+        y: Math.max(16,Math.min(menu.height-height-16,(labelY<=menu.hy && labelY-height-44>=16) || labelY+height+60>menu.height ? labelY-height-44 : labelY+44))
+        color: Qt.tint(menu.theme.glass,Qt.alpha(menu.theme.field,.12))
+        border.color: Qt.alpha(menu.theme.signalColor,.85)
+        Rectangle {
+            anchors.left: parent.left; anchors.leftMargin: 9
+            anchors.verticalCenter: parent.verticalCenter
+            width: 3; height: 16; radius: 1.5
+            color: menu.theme.signalColor
+        }
         Column {
             anchors.centerIn: parent
             Repeater {
@@ -256,13 +245,14 @@ Item {
                 Text {
                     required property int index
                     required property string modelData
-                    width: 180
+                    width: 164
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
                     text: modelData
                     textFormat: Text.PlainText
                     color: menu.theme.fg
                     font.bold: index===0
+                    font.letterSpacing: index===0 ? .6 : .15
                     font.pixelSize: index===0 ? 14 : 12
                 }
             }

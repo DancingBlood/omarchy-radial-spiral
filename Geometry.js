@@ -20,3 +20,8 @@ function displayedNumber(x,y,offset) {
     const position = (Math.atan2(y,x)*180/Math.PI+30)/45
     return start + wrap(Math.round(position+offset)-start,8)
 }
+
+function badgeNumber(index,offset) {
+    const first=Math.floor(offset)-1
+    return first+wrap(index-first,11)
+}

@@ -3,6 +3,7 @@ import Quickshell
 
 ShellRoot {
     ThemeManager { id: colors }
+    ContextEngine { id: engine }
     SpiralMenu {
         id: menu
         width: 900
@@ -28,6 +29,13 @@ ShellRoot {
         running: true
         interval: 30
         onTriggered: {
+            engine.contextName="Files"
+            check(engine.actions.length===8 && engine.actions[1].id==="fileCopy","Files compass")
+            check(engine.actions[5].id==="newFolder","folder command")
+            engine.contextName="Editor"
+            check(engine.actions[1].id==="terminal","editor shell")
+            engine.contextName="Desktop"
+            check(engine.actions[3].glyph==="power","power branch")
             check(colors.bg.a===1,"system fallback")
             check(!colors.parse("{bad"),"invalid palette")
             colors.paletteData={background:"#888888",foreground:"#888888",accent:"#888888"}

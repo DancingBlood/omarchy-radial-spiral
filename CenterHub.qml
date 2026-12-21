@@ -13,6 +13,10 @@ Item {
     width: 164
     height: 164
 
+    function compact(value: string): string {
+        const labels = {"New Terminal":"Terminal","Open a shell here":"New shell","Folio actions · Alt+Enter":"Alt+Enter","Into this folder · Ctrl+V":"Ctrl+V","Selected files · Ctrl+C":"Ctrl+C","Edit name · F2":"F2","Selected files · Ctrl+X":"Ctrl+X","Create here · Ctrl+Shift+N":"Ctrl+⇧+N","Screenshot Region":"Capture","Select an area":"Region","Theme Switcher":"Themes","Choose an Omarchy theme":"Palette","Display & Power":"Power","Lock or system menu":"System","Launch application":"Launch","Inspect selection · Space":"Space","Launch Agent":"Agent","Send Selection":"Ask","Copy Clean URL":"Clean URL","Private Window":"Private","Project Terminal":"Shell"}
+        return labels[value] || value
+    }
     readonly property bool locked: phase === Interaction.BRANCH_LOCKED
     readonly property bool pulling: phase === Interaction.FAST_PULL
     readonly property int activeButton: hit(pointer.x, pointer.y)
@@ -33,11 +37,11 @@ Item {
         return -1
     }
 
-    Rectangle {
-        anchors.fill: parent
-        radius: 82
-        color: hub.theme.glass
-        border.color: hub.theme.line
+    Iris {
+        theme: hub.theme
+        running: hub.phase!==Interaction.CLOSED
+        engaged: !!hub.hovered
+        bearing: Math.atan2(hub.pointer.y,hub.pointer.x)*180/Math.PI
     }
 
     Repeater {
@@ -52,8 +56,8 @@ Item {
             width: 42
             height: 42
             radius: 21
-            color: highlighted ? Qt.alpha(hub.theme.accent,.32) : Qt.alpha(hub.theme.fg,.065)
-            border.color: highlighted ? hub.theme.accent : Qt.alpha(hub.theme.fg,.12)
+            color: highlighted ? Qt.tint(hub.theme.bg,Qt.alpha(hub.theme.ion,.32)) : Qt.tint(hub.theme.bg,Qt.alpha(hub.theme.field,.16))
+            border.color: highlighted ? hub.theme.ion : Qt.alpha(hub.theme.ion,.36)
             scale: highlighted ? 1.09 : 1
             opacity: hub.pulling ? .36 : 1
             Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
@@ -63,7 +67,7 @@ Item {
                 height: 20
                 anchors.centerIn: parent
                 ShapePath {
-                    strokeColor: hub.theme.fg
+                    strokeColor: button.highlighted ? hub.theme.fg : hub.theme.ion
                     strokeWidth: 1.65
                     capStyle: ShapePath.RoundCap
                     joinStyle: ShapePath.RoundJoin
@@ -80,7 +84,7 @@ Item {
         height: width
         radius: 31
         color: Qt.tint(hub.theme.bg, Qt.alpha(hub.theme.accent, hub.activeButton === 0 ? .22 : .09))
-        border.color: hub.theme.accent
+        border.color: hub.hovered ? hub.theme.signalColor : hub.theme.ion
         Behavior on color { ColorAnimation { duration: 110 } }
 
         Column {
@@ -99,8 +103,8 @@ Item {
             }
             Text {
                 width: 54
-                text: parent.title
-                font.pixelSize: 11
+                text: hub.compact(parent.title)
+                font.pixelSize: 10
                 font.weight: Font.DemiBold
                 color: hub.theme.fg
                 textFormat: Text.PlainText
@@ -113,7 +117,7 @@ Item {
                 width: 54
                 visible: !hub.pulling
                 text: hub.locked ? "ESC" : hub.activeButton > 0 ? "Key " + hub.activeButton
-                    : hub.hovered?.hint ?? hub.primaryTitle
+                    : hub.compact(hub.hovered?.hint ?? hub.primaryTitle)
                 font.pixelSize: 10
                 color: hub.theme.fg
                 opacity: .84

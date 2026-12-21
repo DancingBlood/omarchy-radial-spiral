@@ -24,6 +24,14 @@ Item {
         return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)
     }
     readonly property bool light: bg.r * .213 + bg.g * .715 + bg.b * .072 > .5
+    readonly property color ion: tone("color6",accent)
+    readonly property color field: tone("color4",fg)
+    readonly property color signalColor: Qt.tint(accent,Qt.alpha(fg,.22))
+    function tone(key: string, fallback: color): color {
+        const raw=paletteData?.[key]
+        if (!/^#[0-9a-f]{6}$/i.test(raw)) return fallback
+        return contrast(bg,raw)>=3 ? raw : Qt.tint(raw,Qt.alpha(fg,.55))
+    }
     readonly property color glass: Qt.alpha(bg, light ? .95 : .9)
     readonly property color line: Qt.alpha(fg, light ? .24 : .32)
 

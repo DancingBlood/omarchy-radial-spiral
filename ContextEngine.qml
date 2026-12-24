@@ -94,6 +94,15 @@ Item {
         case "Editor": return [action("Send Selection","Review with "+agent,"system-run","ask"),
             action("Project Terminal",cwd || "Finding directory","utilities-terminal","terminal"),
             action("Git Diff",cwd || "Finding directory","git","diff"),windowActions[0]]
+        case "Roughdraft": return [
+            option("rd-words","Word Tools","Synonyms and spelling · W","find"),
+            option("rd-write","Write Here","Caret at this word · Ctrl+E","rename"),
+            option("rd-rephrase","Rephrase","New take · Tab","reload"),
+            option("rd-reimagine","Reimagine","Bolder take · Ctrl+Tab","agent"),
+            option("rd-toggleLock","Lock or Unlock","Keep this text · Shift+Enter","lock"),
+            option("rd-takePrev","Earlier Take","Step back · Left","undo"),
+            option("rd-outline","Outline","Review the outline · Ctrl+R","sort"),
+            option("rd-commit","Commit","Review and merge · Ctrl+M","save")]
         case "Browser": return [action("Ask Agent",selectionHint,"system-run","ask"),
             action("Copy Clean URL","Strip tracking parameters","edit-copy","url"),
             action("Private Window","Browse privately","web-browser","private")]
@@ -142,7 +151,7 @@ Item {
         originalPid = win?.pid || 0
         const app = (win?.["class"] || "").toLowerCase()
         const term = /ghostty|foot|alacritty|kitty|^org\.omarchy\.(agent|codex)$/.test(app)
-        contextName = app==="folio" ? "Files" : /(^|[.\-])(nvim|neovim|code|zed|helix|plain|cursor|codium)([.\-]|$)/.test(app) || (term && /\b(nvim|neovim|helix)\b/i.test(win.title)) ? "Editor" :
+        contextName = app==="folio" ? "Files" : app==="roughdraft" ? "Roughdraft" : /(^|[.\-])(nvim|neovim|code|zed|helix|plain|cursor|codium)([.\-]|$)/.test(app) || (term && /\b(nvim|neovim|helix)\b/i.test(win.title)) ? "Editor" :
             term ? "Terminal" : /chromium|firefox|brave|chrome/.test(app) ? "Browser" : app ? "Window" : "Desktop"
         terminalInput=term
         section = !address || desktop ? "Apps" : contextName==="Files" ? "Files" : "Edit"
@@ -155,6 +164,10 @@ Item {
         }
     }
     function run(id: string): void {
+        if (id.startsWith("rd-")) {
+            Quickshell.execDetached([Quickshell.shellDir+"/launch.sh","roughdraft","--action",id.slice(3)])
+            return
+        }
         if (["fileCopy","paste","cut","rename","preview","openWith","newFolder","duplicate","sort","trash","filePath","editCopy","all","undo","redo","find","native","plainPaste","termCopy","termPaste","save","back","forward","reload"].includes(id)) {
             Quickshell.execDetached([Quickshell.shellDir+"/folio.sh",originalWindow,String(originalPid),id,contextName])
             return

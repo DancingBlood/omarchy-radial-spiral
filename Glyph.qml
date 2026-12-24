@@ -33,6 +33,7 @@ Shape {
         openWith:"M12 4 H4 V20 H20 V12 M11 13 L21 3 M14 3 H21 V10",
         private:"M3 12 L7 4 H17 L21 12 Z M7 14 A3 3 0 1 0 7.01 14 M17 14 A3 3 0 1 0 17.01 14 M10 17 H14",
         float:"M3 4 H17 V8 H21 V20 H8 V16 H3 Z M8 16 V8 H17",
+        lock:"M5 11 H19 V21 H5 Z M8 11 V7 A4 4 0 0 1 16 7 V11 M12 15 V17",
         url:"M9 15 L15 9 M10 7 L13 4 A5 5 0 0 1 20 11 L17 14 M14 17 L11 20 A5 5 0 0 1 4 13 L7 10"
     })
     ShapePath {
